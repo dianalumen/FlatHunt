@@ -1,0 +1,131 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>criteria tests</title>
+<style>body{font:14px system-ui;margin:24px}#sum.ok{color:#1E5B2A}#sum.bad{color:#B3261E}li.bad{color:#B3261E}code{font-size:12px}</style>
+<h1 id="sum">…</h1>
+<ul id="out"></ul>
+<script type="module">
+import { runner } from "./runner.js";
+import {
+  CRITERIA, SECTIONS, evalAuto, effectiveCriteria, criteriaSummary, counterText, missing, autoPatch,
+  setCriterion, setNote, setValue, suggestFromRaw, applySuggestions
+} from "../js/criteria.js";
+import { DEMO_LISTINGS } from "../js/data/demo-listings.js";
+import { fromRow, toRow } from "../js/data/questions.js";
+const { check, truthy, done } = runner();
+const L = (o) => ({ criteria: {}, ...o });
+const v = (l, k) => (effectiveCriteria(l)[k] || {}).v;
+
+// ---- the list itself
+check("keys are unique", new Set(CRITERIA.map((c) => c.key)).size, CRITERIA.length);
+truthy("keys fit the questions column (^[a-z0-9_]{1,40}$)", CRITERIA.every((c) => /^[a-z0-9_]{1,40}$/.test(c.key)));
+truthy("every criterion has a known section and weight", CRITERIA.every((c) => SECTIONS.includes(c.section) && ["must", "plus"].includes(c.weight)));
+check("18 criteria (17 from the spec + winda)", CRITERIA.length, 18);
+
+// ---- thresholds: area > 65
+check("area 65 is not enough", v(L({ areaM2: 65 }), "metraz"), "no");
+check("area 65.5 is ok", v(L({ areaM2: 65.5 }), "metraz"), "ok");
+check("area from a Postgres string", v(L({ areaM2: "72.00" }), "metraz"), "ok");
+check("no area = no verdict", v(L({}), "metraz"), undefined);
+// rooms 3-4
+check("rooms 2/3/4/5", [2, 3, 4, 5].map((n) => v(L({ rooms: n }), "pokoje")), ["no", "ok", "ok", "no"]);
+// floor 1-3, ground only with blinds
+check("floor 1..3 ok, 4 no", [1, 3, 4].map((n) => v(L({ floor: n }), "pietro")), ["ok", "ok", "no"]);
+check("basement is no", v(L({ floor: -1 }), "pietro"), "no");
+check("ground floor without info on blinds stays open", v(L({ floor: 0 }), "pietro"), undefined);
+check("ground floor with blinds ok", v(L({ floor: 0, criteria: { klima: { v: "ok" } } }), "pietro"), "ok");
+check("ground floor without blinds no", v(L({ floor: 0, criteria: { klima: { v: "no" } } }), "pietro"), "no");
+check("ground floor, blinds '?'", v(L({ floor: 0, criteria: { klima: { v: "?" } } }), "pietro"), undefined);
+// available until 2027-01-31
+check("available dates", ["2027-01-31", "2027-02-01", "2026-12-20"].map((d) => v(L({ availableFrom: d }), "dostepne_od")), ["ok", "no", "ok"]);
+check("available date keeps the day as value", effectiveCriteria(L({ availableFrom: "2027-02-01" })).dostepne_od.value, "2027-02-01");
+// commission: none = ok
+check("commission 0 ok, 4600 no, null open", [0, 4600, null].map((c) => v(L({ commission: c }), "prowizja")), ["ok", "no", undefined]);
+
+// ---- D-02: storage and parking in the offer
+check("storage fee → komorka ok", v(L({ storageFee: 100 }), "komorka"), "ok");
+check("parking fee → hala ok", v(L({ parkingFee: 250 }), "hala"), "ok");
+check("no fee → no verdict", [v(L({ storageFee: null }), "komorka"), v(L({ parkingFee: 0 }), "hala")], [undefined, undefined]);
+check("a person's 'no' beats the fee", v(L({ parkingFee: 250, criteria: { hala: { v: "no" } } }), "hala"), "no");
+
+// ---- manual wins, auto is recomputed
+check("manual ok beats automatic no", v(L({ areaM2: 50, criteria: { metraz: { v: "ok" } } }), "metraz"), "ok");
+check("stored auto entry is ignored for the verdict (recomputed)", v(L({ areaM2: 70, criteria: { metraz: { v: "no", auto: true } } }), "metraz"), "ok");
+check("manual '?' does not block the automatic verdict", v(L({ areaM2: 70, criteria: { metraz: { v: "?" } } }), "metraz"), "ok");
+check("junk entries are ignored", v(L({ criteria: { winda: { v: "maybe" }, balkon: null } }), "winda"), undefined);
+
+// ---- autoPatch
+const p1 = autoPatch(L({ areaM2: 70, rooms: 3, criteria: { winda: { v: "ok" } } }));
+check("autoPatch writes auto entries and keeps manual", p1.criteria, { winda: { v: "ok" }, metraz: { v: "ok", value: 70, auto: true }, pokoje: { v: "ok", value: 3, auto: true } });
+check("autoPatch is idempotent", autoPatch(L({ areaM2: 70, rooms: 3, criteria: p1.criteria })), null);
+const p2 = autoPatch(L({ areaM2: 60, rooms: 3, criteria: p1.criteria }));
+check("autoPatch follows changed numbers", p2.criteria.metraz, { v: "no", value: 60, auto: true });
+const p3 = autoPatch(L({ rooms: 3, criteria: p1.criteria }));
+check("autoPatch drops stale auto entries", Object.keys(p3.criteria).sort(), ["pokoje", "winda"]);
+check("autoPatch never touches manual entries", autoPatch(L({ areaM2: 50, criteria: { metraz: { v: "ok", note: "ok po rozmowie" } } })), null);
+check("autoPatch keeps a note on an auto entry",
+  autoPatch(L({ areaM2: 70, criteria: { metraz: { v: "ok", value: 70, auto: true, note: "z planu" } } })), null);
+check("a note outlives its stale auto entry", autoPatch(L({ criteria: { metraz: { v: "ok", value: 70, auto: true, note: "z planu" } } })).criteria, { metraz: { v: "?", note: "z planu" } });
+check("unknown keys are kept", autoPatch(L({ rooms: 3, criteria: { przyszle: { v: "ok" } } })).criteria.przyszle, { v: "ok" });
+
+// ---- summary and counter
+const demo1 = DEMO_LISTINGS[0]; // 72 m², 3 rooms, floor 2, available 2027-01-15, fees for storage + parking, commission 0
+const s1 = criteriaSummary(demo1);
+check("demo-1 summary", s1, { total: 18, ok: 9, no: 0, unknown: 9, mustNo: 0 });
+check("counter text with ?", counterText(s1), "9/18 OK · 9 ?");
+check("counter text without ?", counterText({ total: 3, ok: 2, no: 1, unknown: 0 }), "2/3 OK");
+check("empty listing: all unknown", criteriaSummary(L({})), { total: 18, ok: 0, no: 0, unknown: 18, mustNo: 0 });
+check("must 'no' is counted", criteriaSummary(L({ areaM2: 40, criteria: { winda: { v: "no" } } })), { total: 18, ok: 0, no: 2, unknown: 16, mustNo: 1 });
+check("missing = unanswered and '?'", missing(L({ areaM2: 70, criteria: { winda: { v: "?" }, balkon: { v: "ok" } } })).map((c) => c.key).includes("metraz"), false);
+truthy("missing lists '?' criteria", missing(L({ criteria: { winda: { v: "?" } } })).some((c) => c.key === "winda"));
+check("missing shrinks as answers come in", [missing(L({})).length, missing(L({ rooms: 3 })).length], [18, 17]);
+
+// ---- setCriterion / setNote / setValue (pure)
+const base = { winda: { v: "ok" } };
+check("set does not mutate", [setCriterion(base, "balkon", "no"), base], [{ winda: { v: "ok" }, balkon: { v: "no" } }, { winda: { v: "ok" } }]);
+check("set keeps the note", setCriterion({ balkon: { v: "ok", note: "mały" } }, "balkon", "no").balkon, { v: "no", note: "mały" });
+check("set over an auto entry drops the auto flag and the number", setCriterion({ metraz: { v: "no", value: 60, auto: true } }, "metraz", "ok").metraz, { v: "ok" });
+check("clear removes the key", setCriterion({ balkon: { v: "ok" } }, "balkon", null), {});
+check("clear keeps a note as a bare '?'", setCriterion({ balkon: { v: "ok", note: "x" } }, "balkon", null).balkon, { v: "?", note: "x" });
+let threw = false; try { setCriterion({}, "balkon", "yes"); } catch (e) { threw = true; }
+truthy("bad value throws", threw);
+check("note on a new criterion", setNote({}, "balkon", " mały "), { balkon: { v: "?", note: "mały" } });
+check("empty note removes the bare entry", setNote({ balkon: { v: "?", note: "x" } }, "balkon", " "), {});
+check("empty note keeps a real entry", setNote({ balkon: { v: "ok", note: "x" } }, "balkon", ""), { balkon: { v: "ok" } });
+check("metres value", setValue({}, "szafy", "4.5"), { szafy: { v: "?", value: 4.5 } });
+check("metres value on an existing choice", setValue({ szafy: { v: "ok" } }, "szafy", 6).szafy, { v: "ok", value: 6 });
+check("junk metres clears", setValue({ szafy: { v: "ok", value: 6 } }, "szafy", "abc").szafy, { v: "ok" });
+
+// ---- raw.amenities suggestions (never saved by themselves)
+const raw = (amenities, extra = {}) => L({ raw: { import: "pages-2026-12", amenities, ...extra } });
+check("amenities → criteria", Object.keys(suggestFromRaw(raw(["balkon", "pom. użytkowe", "garaż/miejsce parkingowe (w cenie)", "garderoba", "pralka", "winda"]))).sort(),
+  ["balkon", "garderoba", "gospodarcze", "hala", "winda"]);
+check("a suggestion is a plain ok marked as imported", suggestFromRaw(raw(["winda"])).winda, { v: "ok", src: "import", via: "winda" });
+check("terrace and loggia count as balcony", [["taras (10 m²)"], ["duży balkon narożny"], ["balkon (każdy pokój)"]].map((a) => !!suggestFromRaw(raw(a)).balkon), [true, true, true]);
+check("parking in front of the building is not a hall", suggestFromRaw(raw(["garaż/miejsce parkingowe (przed budynkiem)"])).hala, undefined);
+check("parking in a hall is", !!suggestFromRaw(raw(["garaż/miejsce parkingowe (w hali)"])).hala, true);
+check("cellar / storage room", [["piwnica"], ["komórka lokatorska (w cenie)"], ["piwnica / komórka lokatorska (w czynszu adm.)"], ["możliwość komórki lokatorskiej"]].map((a) => !!suggestFromRaw(raw(a)).komorka), [true, true, true, false]);
+check("air conditioning and blinds", [["klimatyzacja"], ["rolety antywłamaniowe"]].map((a) => !!suggestFromRaw(raw(a)).klima), [true, true]);
+check("meble, pralka etc. map to nothing", suggestFromRaw(raw(["umeblowane", "pralka", "zmywarka", "zwierzęta: tak", "brak zwierząt"])), {});
+check("never suggests 'no'", Object.values(suggestFromRaw(raw(["brak zwierząt", "nieumeblowane", "bez windy"]))).filter((s) => s.v !== "ok"), []);
+check("raw.elevator true → winda", !!suggestFromRaw(L({ raw: { elevator: true } })).winda, true);
+check("elevator null → nothing", suggestFromRaw(L({ raw: { elevator: null } })), {});
+check("already answered criteria are not suggested", suggestFromRaw(L({ raw: { amenities: ["winda", "balkon"] }, criteria: { winda: { v: "no" }, balkon: { v: "ok" } } })), {});
+check("a manual '?' can still be suggested", Object.keys(suggestFromRaw(L({ raw: { amenities: ["winda"] }, criteria: { winda: { v: "?" } } }))), ["winda"]);
+check("no raw / odd raw", [suggestFromRaw(L({})), suggestFromRaw(L({ raw: "text" })), suggestFromRaw(L({ raw: { amenities: "winda" } }))], [{}, {}, {}]);
+check("suggestions do not change effective criteria until applied", v(raw(["winda"]), "winda"), undefined);
+const sug = suggestFromRaw(raw(["winda", "balkon"]));
+check("apply all", applySuggestions({ pokoje: { v: "ok" } }, sug), { pokoje: { v: "ok" }, winda: { v: "ok", src: "import" }, balkon: { v: "ok", src: "import" } });
+check("apply a chosen key only", Object.keys(applySuggestions({}, sug, ["winda"])), ["winda"]);
+check("applied suggestions count as the person's choice (no auto flag)", v(L({ criteria: applySuggestions({}, sug) }), "winda"), "ok");
+
+// ---- demo data and question rows
+truthy("every demo criterion key is a known criterion", DEMO_LISTINGS.every((l) => Object.keys(l.criteria).every((k) => CRITERIA.some((c) => c.key === k))));
+check("demo-2 (area 68, 3 rooms, floor 1, 31 Jan): thresholds ok", ["metraz", "pokoje", "pietro", "dostepne_od"].map((k) => v(DEMO_LISTINGS[1], k)), ["ok", "ok", "ok", "ok"]);
+check("demo-4 (61 m², floor 4, March): thresholds no", ["metraz", "pietro", "dostepne_od"].map((k) => v(DEMO_LISTINGS[3], k)), ["no", "no", "no"]);
+check("demo-6 (ground floor, no blinds info): floor stays open", v(DEMO_LISTINGS[5], "pietro"), undefined);
+const q = fromRow({ id: "q1", listing_id: "l1", text: "x", origin: "auto", criterion_key: "winda", done: null, position: "2" });
+check("question fromRow", [q.listingId, q.criterionKey, q.done, q.position], ["l1", "winda", false, 2]);
+check("question toRow only given keys", toRow({ criterionKey: "winda", answer: "" }), { criterion_key: "winda", answer: null });
+done();
+</script>

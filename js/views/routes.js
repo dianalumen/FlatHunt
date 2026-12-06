@@ -6,6 +6,7 @@ import map from "./map.js";
 import add from "./add.js";
 import viewings from "./viewings.js";
 import settings from "./settings.js";
+import detail from "./detail.js"; // step 4
 
 export const routes = {
   home: "list",
@@ -17,5 +18,9 @@ export const routes = {
     { name: "settings", icon: "settings", label: "tab_settings" }
   ],
   views: { list, map, add, viewings, settings }
-  // step 4: detail: detail,   step 6: viewing: viewing
+  // step 6: viewing: viewing
 };
+
+// step 4: detail screen (#detail/<id>, hides the tab bar)
+routes.views.detail = detail;
+
