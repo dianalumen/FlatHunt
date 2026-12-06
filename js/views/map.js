@@ -20,9 +20,13 @@ const TONE = {
   offer_made: "green", offer_closed: "grey", rejected: "red", inactive: "grey"
 };
 const POLAND = { center: [52.07, 19.48], zoom: 6 };
-const TILES = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+// Esri Light Gray Canvas: free, no API key (CARTO basemaps started to require one in 2026).
+// Base + a separate labels layer; native tiles stop at zoom 16, Leaflet upscales beyond.
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+const TILES = ESRI + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const LABELS = ESRI + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' +
-  ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
+  ' &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>';
 const NEARBY = [["map_lidl", "map_q_lidl"], ["map_mall", "map_q_mall"], ["map_stop", "map_q_stop"]];
 
 // Small stroke icons for travel modes (24×24, currentColor), local to the map.
@@ -110,7 +114,8 @@ function build(s) {
     '<div class="map-bar" hidden></div>' +
     '<section class="map-sheet" hidden></section></section>';
   s.map = L.map(s.root.querySelector(".map-canvas"), { zoomControl: false, center: POLAND.center, zoom: POLAND.zoom });
-  L.tileLayer(TILES, { subdomains: "abcd", maxZoom: 20, attribution: ATTRIBUTION }).addTo(s.map);
+  L.tileLayer(TILES, { maxNativeZoom: 16, maxZoom: 19, attribution: ATTRIBUTION }).addTo(s.map);
+  L.tileLayer(LABELS, { maxNativeZoom: 16, maxZoom: 19 }).addTo(s.map);
   s.map.on("click", (e) => onMapClick(s, e));
   positionTop();
   requestAnimationFrame(() => { if (s === S) s.map.invalidateSize(); });

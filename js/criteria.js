@@ -154,7 +154,11 @@ export function autoPatch(listing) {
   for (const [k, e] of Object.entries(stored)) if (e && e.auto && !auto[k] && e.note) next[k] = { v: "?", note: e.note };
   return JSON.stringify(sortKeys(next)) === JSON.stringify(sortKeys(stored)) ? null : { criteria: next };
 }
-const sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+// Deep: jsonb gives keys back in its own order (shorter keys first), so a shallow sort made the
+// saved and computed criteria look different forever and the detail screen re-saved them in a loop.
+const sortKeys = (o) => (o && typeof o === "object" && !Array.isArray(o)
+  ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sortKeys(v)]))
+  : o);
 
 // A person's choice for one criterion → the new criteria object (the input is not changed).
 // v = null clears the choice (back to automatic or unknown). A note survives a change of v; the

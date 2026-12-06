@@ -16,6 +16,7 @@ Legenda: 🔴 wymagało decyzji, 🟡 rekomendacja bezpieczna, 🟢 tylko inform
 | D-08 | Konfiguracja Supabase i GitHub | 🟡 | **Zrobione** (6.12.2026); screenshot w `docs/reference/doorway.webp`. |
 | D-09 | Wspólny origin i cache | 🟢 | SW Kuchni może skasować cache FlatHunt; nasz SW to odbudowuje, jak w HomeCafe. |
 | D-10 | Kryteria jako JSON | 🟢 | Brak walidacji kluczy w bazie; pilnuje tego `js/criteria.js`. |
+| D-11 | Kafelki mapy | 🟡 | **Zmiana 6.12.2026:** CARTO Positron zaczął wymagać klucza API (kafelek „API KEY REQUIRED”). Zamiast niego Esri World Light Gray Canvas (baza + warstwa podpisów), bez klucza, podpis Esri i OSM. Plan B: kafelki OSM (`tile.openstreetmap.org`), kolorowe. |
 
 ---
 
