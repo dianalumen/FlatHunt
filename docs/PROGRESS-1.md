@@ -7,7 +7,7 @@ Gałąź `step-1-db` (od `step-0-docs`), worktree `.claude/worktrees/step-1-db`.
 | Plik | Co |
 |---|---|
 | `supabase/flat_schema.sql` | 4 tabele `flat_*`, RLS przez `current_household()`, `revoke all` + grant CRUD dla `authenticated`, trigger `flat_set_updated_at()`, realtime dla `flat_listings` i `flat_questions`, złożone FK w obrębie domu, enumy jako `check`, `criteria` wg D-10. Idempotentny, niczego nie usuwa |
-| `supabase/flat_tests.sql` | 134 sprawdzenia w stylu `cafe_tests.sql`: dwóch członków (A, B), inny dom (O), bez domu (L), anon, wyjście z domu, kaskady. Wszystko wycofywane |
+| `supabase/flat_tests.sql` | 133 sprawdzenia w stylu `cafe_tests.sql`: dwóch członków (A, B), inny dom (O), bez domu (L), anon, wyjście z domu, kaskady. Wszystko wycofywane |
 | `supabase/flat_seed.sql` | Happa to Mame i Centrum (współrzędne do wpisania albo później w Ustawieniach) + 4 stałe pytania ze SPEC. Dom wybierany po e-mailu |
 | `docs/SETUP-DB.md` | kolejność w SQL Editorze, oczekiwane wyniki, skrót schematu, kody błędów dla UI |
 

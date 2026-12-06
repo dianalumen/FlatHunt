@@ -138,7 +138,7 @@ create table if not exists public.flat_listings (
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   constraint flat_listings_coords_check check ((lat is null) = (lng is null)),
-  constraint flat_listings_floor_check check (floor is null or floors_total is null or floor <= floors_total),
+  constraint flat_listings_floor_vs_total_check check (floor is null or floors_total is null or floor <= floors_total),
   constraint flat_listings_identity_check check (url is not null or title is not null or address is not null),
   unique (household_id, id)
 );

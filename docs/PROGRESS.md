@@ -20,6 +20,21 @@ Gałąź `step-0-docs`. Tylko dokumenty, bez kodu apki.
 4. **D-08** Redirect URLs, sekrety i Pages zrobione. Screenshot Doorway w `docs/reference/doorway.webp`.
 5. D-03, D-05, D-06, D-07 przyjęte zgodnie z rekomendacją (bez sprzeciwu).
 
+## Fala B zrobiona (6.12.2026)
+
+PR-y #1 (krok 0), #2 (krok 1) i #3 (krok 2) scalone do `main` jako merge commity.
+
+- **Krok 1** (`step-1-db`): `supabase/flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. Decyzje podjęte w kroku i wskazówki dla kroków 2–6 w `docs/PROGRESS-1.md`. **SQL nie był jeszcze uruchomiony.**
+- **Krok 2** (`step-2-skeleton`, nazwa inna niż w planie): szkielet PWA, `js/data/listings.js`, 6 mieszkań demo, `tests/listings.html`. API warstwy danych i zasady dla kroków 3–5 w `docs/PROGRESS-2.md`. **Nic nie było sprawdzone w przeglądarce** (testy, 375 px w `?demo`, logowanie).
+- Poprawka koordynatora przy przeglądzie: demo używało `source: "manual"`, baza dopuszcza `otodom` / `olx` / `other`; zmienione na `other`.
+
+## Otwarte
+
+1. GitHub Pages: pierwszy deploy padł, bo Pages nie było jeszcze włączone; po włączeniu (źródło GitHub Actions) ponowiony deploy przeszedł 6.12.2026. Apka odpowiada na https://dianalumen.github.io/FlatHunt/, logowanie niesprawdzone.
+2. Baza założona 6.12.2026 (SETUP-DB kroki 1–3). Pierwsze uruchomienie wyłapało trzy błędy kroku 1, poprawione w gałęzi `fix-1-floor-check`: kolizja nazwy `flat_listings_floor_check` z automatyczną nazwą checka kolumny `floor` (42710), `%` we wzorcach `ilike` wewnątrz `format()` w `flat_tests.sql` (22023) i zabezpieczenie `v_email` w seedzie łapiące się na „zamień wszystkie”. Seed: Happa to Mame i Centrum bez współrzędnych, 4 stałe pytania. Wyniki: `flat_tests.sql` **133 passed, 0 failed** (dokumenty podawały 134 przez błąd liczenia, wyjaśnione w 1T i poprawione), testy Kuchni **219 passed, 0 failed**.
+3. Drobiazg dla kroku 6: `listPlaces()` sortuje po `created_at`, a `flat_places` ma kolumnę `position`.
+4. Pierwsza weryfikacja w przeglądarce (testy, 375 px w `?demo`) przypada krokom fali C, każdy sprawdza swój ekran.
+
 ## Następny krok
 
-Fala B, dwie sesje równolegle: krok 1 (Opus 5.5 · high) i krok 2 (Sonnet 5.5 · medium), prompty w `docs/PLAN.md`.
+Fala C, cztery sesje równolegle, każda we własnym worktree od `main`: 1T (Sonnet 5.5 · high), 3 (Sonnet 5.5 · high), 4 (Sonnet 5.5 · high), 5 (Opus 5.5 · high). Prompty w `docs/PLAN.md`.
