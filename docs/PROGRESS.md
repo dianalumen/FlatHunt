@@ -33,8 +33,16 @@ PR-y #1 (krok 0), #2 (krok 1) i #3 (krok 2) scalone do `main` jako merge commity
 1. GitHub Pages: pierwszy deploy padł, bo Pages nie było jeszcze włączone; po włączeniu (źródło GitHub Actions) ponowiony deploy przeszedł 6.12.2026. Apka odpowiada na https://dianalumen.github.io/FlatHunt/, logowanie niesprawdzone.
 2. Baza założona 6.12.2026 (SETUP-DB kroki 1–3). Pierwsze uruchomienie wyłapało trzy błędy kroku 1, poprawione w gałęzi `fix-1-floor-check`: kolizja nazwy `flat_listings_floor_check` z automatyczną nazwą checka kolumny `floor` (42710), `%` we wzorcach `ilike` wewnątrz `format()` w `flat_tests.sql` (22023) i zabezpieczenie `v_email` w seedzie łapiące się na „zamień wszystkie”. Seed: Happa to Mame i Centrum bez współrzędnych, 4 stałe pytania. Wyniki: `flat_tests.sql` **133 passed, 0 failed** (dokumenty podawały 134 przez błąd liczenia, wyjaśnione w 1T i poprawione), testy Kuchni **219 passed, 0 failed**.
 3. Drobiazg dla kroku 6: `listPlaces()` sortuje po `created_at`, a `flat_places` ma kolumnę `position`.
-4. Pierwsza weryfikacja w przeglądarce (testy, 375 px w `?demo`) przypada krokom fali C, każdy sprawdza swój ekran.
+4. **Nic z fali C nie było jeszcze oglądane w przeglądarce.** Panel przeglądarki w aplikacji odrzuca nawigację (localhost i github.io), Claude in Chrome niepołączony, Node brak. Składnia sprawdzona w JavaScriptCore, `tests/list.html` 60/60. Pierwsze sprawdzenie: Ty na telefonie po deployu albo testy fali D (wymagają działającej przeglądarki).
+5. Licznik „OK / ?” na karcie listy: styk kroków 3 i 4, do dopięcia (krok 6 albo 8).
+6. Z raportu 1T (`docs/TEST-1T.md`): 🟡 R-1 `raw` w każdym `select("*")` i evencie realtime (krok 8 / v2), 🟡 R-2 subskrypcja bez filtra `household_id` (krok 8).
+
+## Fala C zrobiona (6.12.2026)
+
+- 1T: PASS z uwagami, PR #5.
+- Kroki 3, 4, 5 w jednym PR #6 z gałęzi `wave-c-check` (trzy merge commity gałęzi kroków + rozwiązanie konfliktów w końcówkach `i18n/pl.js` i `styles.css`, `CACHE = flathunt-v2`). Notatki: `docs/PROGRESS-3.md`, `-4.md`, `-5.md`.
+- Import: 16 ofert z OLX i Otodom wpisanych do bazy przez SQL Editor (status `saved`, udogodnienia w `raw`). Plik importu poza repo, w worktree `.claude/worktrees/import`.
 
 ## Następny krok
 
-Fala C, cztery sesje równolegle, każda we własnym worktree od `main`: 1T (Sonnet 5.5 · high), 3 (Sonnet 5.5 · high), 4 (Sonnet 5.5 · high), 5 (Opus 5.5 · high). Prompty w `docs/PLAN.md`.
+Fala D: krok 6 (Sonnet 5.5 · high, tryb oglądania i ustawienia), obok testy 3–4T (Opus 5.5 · medium) i 5T (Sonnet 5.5 · medium). Testy wymagają działającej przeglądarki — przed ich startem połączyć Claude in Chrome albo odblokować panel przeglądarki.

@@ -23,10 +23,10 @@ Praca to 15 sesji w 6 falach. Sesje z tej samej fali nie zależą od siebie i mo
 | A | 0 | Start i dokumenty ✅ | Sonnet 5.5 · medium | – | Repo, `CLAUDE.md`, `docs/` (SPEC, PLAN, CONVENTIONS, DISCREPANCIES, PROGRESS). Zrobione 6.12.2026 |
 | B | 1 | Baza i RLS ✅ | Opus 5.5 · high | 0 | `flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. ⏸ uruchamiasz w SQL Editorze |
 | B | 2 | Szkielet PWA ✅ | Sonnet 5.5 · medium | 0 | Logowanie, czarna pigułka z 5 pustymi ekranami, tokeny, `js/data/listings.js` z danymi `?demo`, manifest, ikony, SW, deploy na Pages |
-| C | 1T | Test bazy | Sonnet 5.5 · high | 1 | Raport PASS/FAIL i diff schematu Kuchni przed/po |
-| C | 3 | Lista, Dodaj, statusy, Prezentacje | Sonnet 5.5 · high | 2 | Ręczne dodanie oferty, zmiana statusu jednym kliknięciem, Umówione trafia do Prezentacji |
-| C | 4 | Szczegóły i kryteria | Sonnet 5.5 · high | 2 | `js/criteria.js`, automatyczne progi, licznik „11/14 OK · 2 ?”, braki jako pytania `auto` |
-| C | 5 | Mapa i odległości w linii prostej | Opus 5.5 · high | 2 | Pinezki z ceną, karta od dołu, Nominatim i ręczna pinezka, haversine, linki Google Maps |
+| C | 1T | Test bazy ✅ | Sonnet 5.5 · high | 1 | Raport PASS/FAIL i diff schematu Kuchni przed/po |
+| C | 3 | Lista, Dodaj, statusy, Prezentacje ✅ | Sonnet 5.5 · high | 2 | Ręczne dodanie oferty, zmiana statusu jednym kliknięciem, Umówione trafia do Prezentacji |
+| C | 4 | Szczegóły i kryteria ✅ | Sonnet 5.5 · high | 2 | `js/criteria.js`, automatyczne progi, licznik „11/14 OK · 2 ?”, braki jako pytania `auto` |
+| C | 5 | Mapa i odległości w linii prostej ✅ | Opus 5.5 · high | 2 | Pinezki z ceną, karta od dołu, Nominatim i ręczna pinezka, haversine, linki Google Maps |
 | D | 6 | Tryb oglądania, ustawienia, offline | Sonnet 5.5 · high | 4 | OK/nie/? na pełnym ekranie, „Do zapytania”, stałe pytania, zapis offline, „Zakończ oglądanie” |
 | D | 3–4T | Test listy i kryteriów | Opus 5.5 · medium | 3, 4 | Scenariusz na dwóch kontach, realtime, 375 px, raport |
 | D | 5T | Test mapy | Sonnet 5.5 · medium | 5 | Pinezki, geokodowanie, linki, wydajność przy 30 ofertach, raport |
