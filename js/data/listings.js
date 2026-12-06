@@ -71,9 +71,14 @@ export function upcomingViewings(listings, now = new Date()) {
     .sort((a, b) => String(a.viewingAt).localeCompare(String(b.viewingAt)));
 }
 
+// The list never needs `raw` (parser output, up to 512 KB per row, docs/TEST-1T.md R-1), so it is left
+// out of the column list; getListing() still reads the whole row.
+const LIST_COLUMNS = ["id", "household_id", "created_at", "updated_at",
+  ...Object.entries(FIELDS).filter(([camel]) => camel !== "raw").map(([, snake]) => snake)].join(",");
+
 export async function listListings() {
   if (be().demo) return demoMem().listings.map((l) => ({ ...l })).sort(newest);
-  const rows = await must(be().from("flat_listings").select("*").order("created_at", { ascending: false }));
+  const rows = await must(be().from("flat_listings").select(LIST_COLUMNS).order("created_at", { ascending: false }));
   return rows.map(fromRow);
 }
 
