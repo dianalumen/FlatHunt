@@ -6,7 +6,7 @@ import { t, fmtNum, fmtDay } from "../i18n.js";
 import { esc, icon, toast, errorText, store } from "../ui.js";
 import { go } from "../shared/router.js";
 import { getListing, saveListing, subscribe, totalPrice } from "../data/listings.js";
-import { syncAutoQuestions } from "../data/questions.js";
+import { syncFromCriteria } from "../data/questions.js";
 import {
   CRITERIA, SECTIONS, effectiveCriteria, criteriaSummary, counterText, missing, autoPatch,
   setCriterion, setNote, setValue, suggestFromRaw, applySuggestions
@@ -97,12 +97,8 @@ async function syncQuestions() {
   const sig = gaps.map((c) => c.key).join(",");
   if (sig === st.sig) return;
   st.sig = sig;
-  const open = new Set(gaps.map((c) => c.key));
   try {
-    await syncAutoQuestions(
-      st.id,
-      gaps.map((c) => ({ key: c.key, text: t("crit_" + c.key + "_q") })),
-      CRITERIA.filter((c) => !open.has(c.key)).map((c) => c.key));
+    await syncFromCriteria(st.listing);
   } catch (e) {
     console.warn("auto questions not saved", e);
     if (st) st.sig = null;
@@ -114,7 +110,9 @@ async function syncQuestions() {
 function head(l) {
   const link = l && safeUrl(l.url);
   return '<div class="dt-top"><button type="button" class="round" data-action="back" aria-label="' + esc(t("back")) + '">' + icon("back") + "</button>" +
-    (link ? '<a class="round" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(t("detail_open_ad")) + '">' + ICON_LINK + "</a>" : "") + "</div>";
+    '<div class="dt-top-r">' +
+    (l ? '<button type="button" class="round" data-action="edit" aria-label="' + esc(t("detail_edit")) + '">' + ICON_NOTE + "</button>" : "") +
+    (link ? '<a class="round" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(t("detail_open_ad")) + '">' + ICON_LINK + "</a>" : "") + "</div></div>";
 }
 
 // Header without a photo (error and not-found screens).
@@ -149,8 +147,8 @@ function costs(l) {
     once.map(([k, v]) => row(k, v, "once")).join("") + "</dl></section>";
 }
 
-// "72 m² · auto" under the criterion name.
-function meta(c, e) {
+// "72 m² · auto" under the criterion name (also used by viewing mode).
+export function critMeta(c, e) {
   const parts = [];
   if (e && e.value !== undefined && e.value !== null) {
     const v = e.value;
@@ -171,7 +169,7 @@ function row(c, e) {
     '<button type="button" data-action="set" data-key="' + c.key + '" data-v="' + x + '" aria-pressed="' + (v === x) + '" class="' + (x === "ok" ? "ok" : x === "no" ? "no" : "q") + '">' +
     esc(t("crit_v_" + (x === "?" ? "q" : x))) + "</button>").join("");
   const note = e && e.note ? e.note : "";
-  const m = meta(c, e);
+  const m = critMeta(c, e);
   return '<li class="dt-row" data-key="' + c.key + '"><div class="dt-main"><div class="dt-name">' + esc(t("crit_" + c.key)) +
     (c.weight === "plus" ? ' <span class="dt-tag">' + esc(t("crit_plus")) + "</span>" : "") + "</div>" +
     '<div class="dt-meta">' + (m ? "<span>" + esc(m) + "</span>" : "") +
@@ -217,9 +215,11 @@ function render() {
     tiles(l) +
     '<div class="dt-counter" aria-live="polite">' + esc(counterText(criteriaSummary(l))) + "</div>" +
     toAsk(l) + suggestions(l) + sections(l) + costs(l) +
-    (l.notes ? '<section class="dt-sec"><h2 class="dt-h">' + esc(t("detail_notes")) + '</h2><p class="dt-notes">' + esc(l.notes) + "</p></section>" : "") +
+    '<section class="dt-sec"><h2 class="dt-h">' + esc(t("detail_notes")) + '</h2><textarea class="fld area" data-field="listing-notes" rows="3" maxlength="5000" placeholder="' + esc(t("detail_notes_ph")) + '" aria-label="' + esc(t("detail_notes")) + '">' + esc(l.notes) + "</textarea></section>" +
     "</div>" +
-    (phone ? '<div class="dt-bar"><a class="btn wide" href="tel:' + esc(phone) + '">' + ICON_PHONE + esc(t("detail_call")) + (l.contactName ? " · " + esc(l.contactName) : "") + "</a></div>" : "");
+    '<div class="dt-bar"><div class="dt-bar-in">' +
+    (phone ? '<a class="btn alt" href="tel:' + esc(phone) + '">' + ICON_PHONE + esc(t("detail_call")) + "</a>" : "") +
+    '<a class="btn" href="#viewing/' + encodeURIComponent(l.id) + '">' + esc(t("detail_viewing")) + "</a></div></div>";
   const img = st.root.querySelector(".dt-photo img");
   if (img) img.addEventListener("error", () => { img.hidden = true; st.root.querySelector(".dt-ph").hidden = false; });
   window.scrollTo(0, y);
@@ -245,6 +245,7 @@ function onClick(e) {
   if (!b || !st) return;
   const a = b.dataset.action;
   if (a === "back") go(store("tab") || "list");
+  else if (a === "edit") go("edit", st.id);
   else if (a === "retry") { st.root.innerHTML = '<div class="dt-load">' + esc(t("working")) + "</div>"; load(st.token); }
   else if (a === "set") {
     const key = b.dataset.key, v = b.dataset.v;
@@ -266,6 +267,17 @@ function onClick(e) {
 function onChange(e) {
   const f = e.target.closest("[data-field]");
   if (!f || !st) return;
+  if (f.dataset.field === "listing-notes") return saveNotes(f.value);
   const key = f.closest(".dt-row").dataset.key;
   persist(f.dataset.field === "note" ? setNote(st.listing.criteria, key, f.value) : setValue(st.listing.criteria, key, String(f.value).replace(",", ".")), false);
+}
+
+// Quick edit of the offer's own notes (the whole form is on the Edytuj button).
+async function saveNotes(value) {
+  const notes = String(value).trim().slice(0, 5000);
+  if (notes === st.listing.notes) return;
+  const before = st.listing.notes;
+  st.listing = { ...st.listing, notes };
+  try { await saveListing({ id: st.id, notes: notes || null }); toast(t("detail_notes_saved")); }
+  catch (e) { toast(errorText(e)); if (st) st.listing = { ...st.listing, notes: before }; }
 }

@@ -3,10 +3,11 @@
 // (step 4: detail with tab: false, step 6: viewing) on their own lines, under a step comment.
 import list from "./list.js";
 import map from "./map.js";
-import add from "./add.js";
+import add, { edit } from "./add.js";
 import viewings from "./viewings.js";
 import settings from "./settings.js";
 import detail from "./detail.js"; // step 4
+import viewing from "./viewing.js"; // step 6
 
 export const routes = {
   home: "list",
@@ -18,9 +19,12 @@ export const routes = {
     { name: "settings", icon: "settings", label: "tab_settings" }
   ],
   views: { list, map, add, viewings, settings }
-  // step 6: viewing: viewing
 };
 
 // step 4: detail screen (#detail/<id>, hides the tab bar)
 routes.views.detail = detail;
+
+// step 6: viewing mode (#viewing/<id>, hides the tab bar); edit (#edit/<id>, the add form filled in); settings is the existing tab
+routes.views.viewing = viewing;
+routes.views.edit = edit;
 

@@ -10,6 +10,7 @@ import { startRouter } from "./js/shared/router.js";
 import { routes } from "./js/views/routes.js";
 import { setBadge } from "./js/shared/nav.js";
 import { listListings, subscribe, upcomingViewings } from "./js/data/listings.js";
+import { startSync } from "./js/data/sync.js"; // step 6: offline write queue
 
 // One file (UMD build, ~34 KB gzip) instead of the +esm entry, which pulls 7 modules in 3 round trips.
 // Must match the preload URL in index.html.
@@ -26,6 +27,7 @@ function enter() {
   paintDemoBanner();
   startRouter(routes);
   watchBadge();
+  startSync();
 }
 
 // Number of upcoming viewings on the Prezentacje icon; stays current through realtime.

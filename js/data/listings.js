@@ -13,7 +13,7 @@
 //   saveListing(patch)          → Promise<listing>  (insert without id, update with id)
 //   setStatus(id, status, extra)→ Promise<listing>  (extra: other fields saved together, e.g. viewingAt)
 //   deleteListing(id)           → Promise<void>
-//   listPlaces()                → Promise<{id,name,lat,lng}[]>
+//   listPlaces()                → Promise<{id,name,lat,lng,position}[]>  (by position, then age)
 //   subscribe(onChange, tables?)→ unsubscribe fn; onChange({ table }) after any change by anyone
 import { state } from "../state.js";
 import { must } from "../backend.js";
@@ -124,9 +124,9 @@ export async function deleteListing(id) {
 }
 
 export async function listPlaces() {
-  if (be().demo) return demoMem().places.map((p) => ({ ...p }));
-  const rows = await must(be().from("flat_places").select("id,name,lat,lng").order("created_at"));
-  return rows.map((p) => ({ id: p.id, name: p.name, lat: num(p.lat), lng: num(p.lng) }));
+  if (be().demo) return demoMem().places.map((p) => ({ ...p })).sort((a, b) => (a.position || 0) - (b.position || 0));
+  const rows = await must(be().from("flat_places").select("id,name,lat,lng,position").order("position").order("created_at"));
+  return rows.map((p) => ({ id: p.id, name: p.name, lat: num(p.lat), lng: num(p.lng), position: p.position || 0 }));
 }
 
 // One realtime channel per household: flat-<household_id> (CONVENTIONS §1). Returns unsubscribe.

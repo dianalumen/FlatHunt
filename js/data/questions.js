@@ -8,12 +8,17 @@
 //                                             → Promise<{ added, closed }>
 //        wanted: [{ key, text }]  criteria that still lack an answer (become auto questions)
 //        resolvedKeys: keys that now have an answer (their open auto questions are marked done)
-//   saveQuestion(patch)                       → Promise<question>  (insert without id, update with id)
+//   listFixedQuestions()                      → Promise<question[]>  (Settings: listing_id null)
+//   addFixedQuestion(text) / saveFixedQuestion(id, text) → Promise<question>  (23505 = duplicate text)
+//   saveQuestion(patch, { insert })           → Promise<question>  (insert without id or with insert: true,
+//                                                otherwise update by id; insert + id = row made offline)
 //   deleteQuestion(id)                        → Promise<void>
 //   subscribeQuestions(onChange)              → unsubscribe fn
 import { state } from "../state.js";
 import { must } from "../backend.js";
 import { subscribe } from "./listings.js";
+import { t } from "../i18n.js";
+import { CRITERIA, missing } from "../criteria.js";
 
 const FIELDS = {
   listingId: "listing_id", text: "text", answer: "answer", origin: "origin",
@@ -46,7 +51,7 @@ export async function listQuestions(listingId) {
   return rows.map(fromRow);
 }
 
-export async function saveQuestion(patch) {
+export async function saveQuestion(patch, { insert = false } = {}) {
   if (be().demo) {
     let q = patch.id && mem().find((x) => x.id === patch.id);
     if (q) Object.assign(q, patch);
@@ -58,10 +63,30 @@ export async function saveQuestion(patch) {
     return { ...q };
   }
   const { id, ...rest } = patch;
-  const q = id
+  const q = id && !insert
     ? be().from("flat_questions").update(toRow(rest)).eq("id", id)
-    : be().from("flat_questions").insert(toRow(rest));
+    : be().from("flat_questions").insert(id ? { id, ...toRow(rest) } : toRow(rest));
   return fromRow(await must(q.select().single()));
+}
+
+// Fixed questions of Settings: no listing, origin "fixed". Each flat gets its own copy when a viewing
+// starts (viewing.js), so the answer belongs to that flat.
+export async function listFixedQuestions() {
+  if (be().demo) return mem().filter((q) => q.listingId === null && q.origin === "fixed").map((q) => ({ ...q })).sort(byOrder);
+  const rows = await must(be().from("flat_questions").select("*").is("listing_id", null).order("position").order("created_at"));
+  return rows.map(fromRow);
+}
+
+export async function addFixedQuestion(text) {
+  const all = await listFixedQuestions();
+  const t = String(text || "").trim();
+  if (be().demo && all.some((q) => q.text.trim().toLowerCase() === t.toLowerCase())) throw Object.assign(new Error("duplicate"), { code: "23505" });
+  const position = all.reduce((m, q) => Math.max(m, q.position), 0) + 1;
+  return saveQuestion({ listingId: null, text: t, origin: "fixed", position });
+}
+
+export function saveFixedQuestion(id, text) {
+  return saveQuestion({ id, text: String(text || "").trim() });
 }
 
 export async function deleteQuestion(id) {
@@ -94,4 +119,15 @@ export async function syncAutoQuestions(listingId, wanted, resolvedKeys = []) {
 export function subscribeQuestions(onChange) {
   if (be().demo) { listeners.add(onChange); return () => listeners.delete(onChange); }
   return subscribe(onChange, ["flat_questions"]);
+}
+
+// The criteria gaps of one flat → auto questions (shared by details and viewing mode): one question
+// per criterion without an answer, and the ones that got an answer are closed.
+export function syncFromCriteria(listing) {
+  const gaps = missing(listing);
+  const open = new Set(gaps.map((c) => c.key));
+  return syncAutoQuestions(
+    listing.id,
+    gaps.map((c) => ({ key: c.key, text: t("crit_" + c.key + "_q") })),
+    CRITERIA.filter((c) => !open.has(c.key)).map((c) => c.key));
 }
