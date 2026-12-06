@@ -21,8 +21,8 @@ Praca to 15 sesji w 6 falach. Sesje z tej samej fali nie zależą od siebie i mo
 | Fala | Krok | Sesja | Model · effort | Po kroku | Gotowe, gdy |
 | --- | --- | --- | --- | --- | --- |
 | A | 0 | Start i dokumenty ✅ | Sonnet 5.5 · medium | – | Repo, `CLAUDE.md`, `docs/` (SPEC, PLAN, CONVENTIONS, DISCREPANCIES, PROGRESS). Zrobione 6.12.2026 |
-| B | 1 | Baza i RLS | Opus 5.5 · high | 0 | `flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. ⏸ uruchamiasz w SQL Editorze |
-| B | 2 | Szkielet PWA | Sonnet 5.5 · medium | 0 | Logowanie, czarna pigułka z 5 pustymi ekranami, tokeny, `js/data/listings.js` z danymi `?demo`, manifest, ikony, SW, deploy na Pages |
+| B | 1 | Baza i RLS ✅ | Opus 5.5 · high | 0 | `flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. ⏸ uruchamiasz w SQL Editorze |
+| B | 2 | Szkielet PWA ✅ | Sonnet 5.5 · medium | 0 | Logowanie, czarna pigułka z 5 pustymi ekranami, tokeny, `js/data/listings.js` z danymi `?demo`, manifest, ikony, SW, deploy na Pages |
 | C | 1T | Test bazy | Sonnet 5.5 · high | 1 | Raport PASS/FAIL i diff schematu Kuchni przed/po |
 | C | 3 | Lista, Dodaj, statusy, Prezentacje | Sonnet 5.5 · high | 2 | Ręczne dodanie oferty, zmiana statusu jednym kliknięciem, Umówione trafia do Prezentacji |
 | C | 4 | Szczegóły i kryteria | Sonnet 5.5 · high | 2 | `js/criteria.js`, automatyczne progi, licznik „11/14 OK · 2 ?”, braki jako pytania `auto` |

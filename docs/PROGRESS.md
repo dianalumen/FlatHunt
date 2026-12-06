@@ -20,6 +20,21 @@ Gałąź `step-0-docs`. Tylko dokumenty, bez kodu apki.
 4. **D-08** Redirect URLs, sekrety i Pages zrobione. Screenshot Doorway w `docs/reference/doorway.webp`.
 5. D-03, D-05, D-06, D-07 przyjęte zgodnie z rekomendacją (bez sprzeciwu).
 
+## Fala B zrobiona (6.12.2026)
+
+PR-y #1 (krok 0), #2 (krok 1) i #3 (krok 2) scalone do `main` jako merge commity.
+
+- **Krok 1** (`step-1-db`): `supabase/flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. Decyzje podjęte w kroku i wskazówki dla kroków 2–6 w `docs/PROGRESS-1.md`. **SQL nie był jeszcze uruchomiony.**
+- **Krok 2** (`step-2-skeleton`, nazwa inna niż w planie): szkielet PWA, `js/data/listings.js`, 6 mieszkań demo, `tests/listings.html`. API warstwy danych i zasady dla kroków 3–5 w `docs/PROGRESS-2.md`. **Nic nie było sprawdzone w przeglądarce** (testy, 375 px w `?demo`, logowanie).
+- Poprawka koordynatora przy przeglądzie: demo używało `source: "manual"`, baza dopuszcza `otodom` / `olx` / `other`; zmienione na `other`.
+
+## Otwarte
+
+1. ⏸ **GitHub Pages nie jest włączone w repo** (API `repos/…/pages` zwraca 404), więc pierwszy deploy po scaleniu #3 padł na `configure-pages`. Do zrobienia: *Settings → Pages → Source: GitHub Actions*, potem *Actions → Deploy to GitHub Pages → Re-run*. Sekrety `SUPABASE_URL` i `SUPABASE_KEY` są.
+2. ⏸ SETUP-DB kroki 1–3 w SQL Editorze; wiersze `FAIL` do sesji 1T.
+3. Drobiazg dla kroku 6: `listPlaces()` sortuje po `created_at`, a `flat_places` ma kolumnę `position`.
+4. Pierwsza weryfikacja w przeglądarce (testy, 375 px w `?demo`) przypada krokom fali C, każdy sprawdza swój ekran.
+
 ## Następny krok
 
-Fala B, dwie sesje równolegle: krok 1 (Opus 5.5 · high) i krok 2 (Sonnet 5.5 · medium), prompty w `docs/PLAN.md`.
+Fala C, cztery sesje równolegle, każda we własnym worktree od `main`: 1T (Sonnet 5.5 · high), 3 (Sonnet 5.5 · high), 4 (Sonnet 5.5 · high), 5 (Opus 5.5 · high). Prompty w `docs/PLAN.md`.
