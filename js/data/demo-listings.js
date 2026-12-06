@@ -40,7 +40,7 @@ export const DEMO_LISTINGS = [
   {
     ...base, id: "demo-4", title: "Mieszkanie w kamienicy, Stare Miasto", source: "olx",
     status: "saved", price: 3500, adminFee: 500, deposit: 3500,
-    areaM2: 61, rooms: 3, floor: 4, floorsTotal: 4, address: "ul. Św. Marcin 30, Poznań", lat: 52.4064, lng: 16.9168,
+    areaM2: 61, rooms: 3, floor: 4, floorsTotal: 4, address: "ul. Święty Marcin 30, Poznań", lat: null, lng: null, // step 5: no pin yet (like imported flats)
     availableFrom: "2027-03-01", criteria: { winda: { v: "no" } }
   },
   {
