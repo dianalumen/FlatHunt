@@ -97,7 +97,7 @@ export default {
   list_none: "Nic nie pasuje do filtra.",
   filter_all: "Wszystkie",
   status_pick: "Zmień status",
-  status_next: "→ {status}",
+  status_next: "Oznacz: {status} →",
   status_next_hint: "następny krok",
   status_changed: "Status: {status}",
   sched_title: "Kiedy oglądamy?",
