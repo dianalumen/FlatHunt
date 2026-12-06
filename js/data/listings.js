@@ -89,7 +89,7 @@ export async function saveListing(patch) {
     let l = patch.id && list.find((x) => x.id === patch.id);
     if (l) Object.assign(l, patch, { updatedAt: new Date().toISOString() });
     else {
-      l = { status: "saved", criteria: {}, notes: "", source: "manual", id: "demo-" + Date.now(), createdAt: new Date().toISOString(), ...patch };
+      l = { status: "saved", criteria: {}, notes: "", source: "other", id: "demo-" + Date.now(), createdAt: new Date().toISOString(), ...patch };
       list.push(l);
     }
     emit("flat_listings");

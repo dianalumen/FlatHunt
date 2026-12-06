@@ -10,7 +10,7 @@ const at = (days, h, m = 0) => {
 };
 
 const base = {
-  url: null, source: "manual", photoUrl: null, adminFee: null, storageFee: null, parkingFee: null,
+  url: null, source: "other", photoUrl: null, adminFee: null, storageFee: null, parkingFee: null,
   deposit: null, commission: null, floorsTotal: null, lat: null, lng: null, availableFrom: null,
   criteria: {}, viewingAt: null, contactName: null, contactPhone: null, notes: "", raw: null
 };
@@ -44,7 +44,7 @@ export const DEMO_LISTINGS = [
     availableFrom: "2027-03-01", criteria: { winda: { v: "no" } }
   },
   {
-    ...base, id: "demo-5", title: "Dwupoziomowe z tarasem, Rataje", source: "manual",
+    ...base, id: "demo-5", title: "Dwupoziomowe z tarasem, Rataje", source: "other",
     status: "viewed", price: 4100, adminFee: 600, storageFee: 80, deposit: 4100, commission: 0,
     areaM2: 84, rooms: 4, floor: 1, floorsTotal: 3, address: "os. Piastowskie 44, Poznań", lat: 52.3948, lng: 16.9742,
     availableFrom: "2027-01-10", notes: "Cicho, ale dojazd tramwajem 25 min.",
