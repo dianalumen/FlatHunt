@@ -1,6 +1,7 @@
 // Screen "list" (step 3): search, status chips as filters, one big card per flat with the photo,
 // total price (D-02), street and a one-click status change. Reloads from the database after every
 // realtime event (never merges payload.new, see docs/TEST-1T.md).
+import { criteriaSummary, counterText } from "../criteria.js"; // step 6: "11/18 OK · 2 ?" on the card
 import { t, fmtDay } from "../i18n.js";
 import { esc, icon, store, toast, errorText } from "../ui.js";
 import { listListings, subscribe, totalPrice, HIDDEN_BY_DEFAULT } from "../data/listings.js";
@@ -50,7 +51,8 @@ function card(l, i) {
     '<div class="card-price">' + esc(fmtPrice(totalPrice(l))) + "<small>" + esc(t("price_total")) + "</small></div>" +
     '<div class="card-street">' + esc(street) + "</div>" +
     (l.title && l.address ? '<div class="card-title">' + esc(l.title) + "</div>" : "") +
-    '<div class="card-meta">' + esc(metaLine(l)) + "</div>" + viewingLine(l) + "</a>" +
+    '<div class="card-meta">' + esc(metaLine(l)) + "</div>" +
+    '<div class="card-count">' + esc(counterText(criteriaSummary(l))) + "</div>" + viewingLine(l) + "</a>" +
     '<div class="card-actions">' +
     '<button type="button" class="chip ' + STATUS_TONE[l.status] + '" data-do="status" aria-haspopup="dialog">' + esc(t("status_" + l.status)) + " ▾</button>" +
     (next ? '<button type="button" class="chip next" data-do="next">' + esc(t("status_next", { status: t("status_" + next) })) + "</button>" : "") +

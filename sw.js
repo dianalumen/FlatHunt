@@ -7,14 +7,14 @@
 // (Kitchen's worker deletes foreign caches, DISCREPANCIES D-09), so the cache can vanish; the
 // fetch handler rebuilds it and, with an empty cache, shows OFFLINE_HTML instead of a browser error.
 const PREFIX = "flathunt-";
-const CACHE = PREFIX + "v3";
+const CACHE = PREFIX + "v4";
 // Core files only. Screens (js/views/*) enter the cache the first time they are loaded, so adding a screen never requires touching this list.
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest",
   "./i18n/pl.js",
   "./js/i18n.js", "./js/ui.js", "./js/state.js", "./js/backend.js", "./js/demo.js", "./js/gates.js",
   "./js/shared/router.js", "./js/shared/nav.js", "./js/shared/screen.js",
-  "./js/data/listings.js", "./js/data/demo-listings.js", "./js/views/routes.js",
+  "./js/data/listings.js", "./js/data/demo-listings.js", "./js/data/sync.js", "./js/shared/outbox.js", "./js/views/routes.js",
   "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
   "./icons/maskable-512.png", "./icons/apple-touch-icon.png"
 ];

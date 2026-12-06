@@ -59,6 +59,6 @@ export const DEMO_LISTINGS = [
 ];
 
 export const DEMO_PLACES = [
-  { id: "demo-p1", name: "Happa to Mame", lat: 52.4064, lng: 16.9252 },
-  { id: "demo-p2", name: "Centrum", lat: 52.4082, lng: 16.9335 }
+  { id: "demo-p1", name: "Happa to Mame", lat: 52.4064, lng: 16.9252, position: 1 },
+  { id: "demo-p2", name: "Centrum", lat: 52.4082, lng: 16.9335, position: 2 }
 ];

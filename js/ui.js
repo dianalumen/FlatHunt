@@ -29,6 +29,7 @@ const PATHS = {
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6",
   back: "M15 5l-7 7 7 7",
   signOut: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11",
+  trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   home: "M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5"
 };
 

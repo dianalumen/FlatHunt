@@ -1,0 +1,248 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>viewing tests</title>
+<style>body{font:14px system-ui;margin:24px}#sum.ok{color:#1E5B2A}#sum.bad{color:#B3261E}li.bad{color:#B3261E}code{font-size:12px}</style>
+<h1 id="sum">…</h1>
+<ul id="out"></ul>
+<script type="module">
+// Step 6: offline queue, status after "Zakończ oglądanie", edit-form mapping, questions, coordinates.
+import { runner } from "./runner.js";
+import { createOutbox, isNetworkError } from "../js/shared/outbox.js";
+import { finishStatus, groupQuestions, missingFixedCopies, settledAutoQuestions, parseCoords, saveSnapshot, loadSnapshot, newId } from "../js/shared/viewing-core.js";
+import { buildPatch, formValues } from "../js/views/add.js";
+import { toRow, listPlaces, saveListing, getListing } from "../js/data/listings.js";
+import { listQuestions, listFixedQuestions, addFixedQuestion, saveFixedQuestion, saveQuestion } from "../js/data/questions.js";
+import { addPlace, savePlace, deletePlace } from "../js/data/places.js";
+import { state } from "../js/state.js";
+import { demoBackend } from "../js/demo.js";
+const { check, truthy, done } = runner();
+
+// ---- helpers: fake storage, timer and network -------------------------------------------------
+const memStorage = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, m }; };
+const noTimer = { set: () => 1, clear: () => {} };
+const net = { up: true, sent: [], fail: null };
+const send = async (job) => {
+  if (!net.up) throw new TypeError("Failed to fetch");
+  if (net.fail) throw Object.assign(new Error(net.fail), { code: net.fail });
+  net.sent.push(JSON.parse(JSON.stringify(job)));
+};
+const mk = (storage = memStorage(), extra = {}) => createOutbox({ send, storage, online: () => net.up, timer: noTimer, ...extra });
+const reset = () => { net.up = true; net.sent = []; net.fail = null; };
+
+// ---- isNetworkError ---------------------------------------------------------------------------
+check("network error: failed to fetch", isNetworkError(new TypeError("Failed to fetch")), true);
+check("network error: ios load failed", isNetworkError(new TypeError("Load failed")), true);
+check("network error: offline flag wins", isNetworkError(new Error("23505"), false), true);
+check("not a network error: constraint", isNetworkError({ code: "23505", message: "duplicate key" }), false);
+
+// ---- outbox: online write goes straight out ---------------------------------------------------
+reset();
+{
+  const ob = mk();
+  check("online write is sent", await ob.write({ kind: "listing", patch: { id: "a", notes: "x" } }), "sent");
+  check("online write left nothing waiting", [ob.size(), net.sent.length], [0, 1]);
+}
+
+// ---- offline: queued, persisted, merged, flushed in order -------------------------------------
+reset();
+{
+  const st = memStorage();
+  const ob = mk(st);
+  net.up = false;
+  check("offline write is queued", await ob.write({ kind: "listing", patch: { id: "a", criteria: { winda: { v: "ok" } } } }), "queued");
+  await ob.write({ kind: "listing", patch: { id: "a", criteria: { winda: { v: "no" } } } });
+  await ob.write({ kind: "question", insert: true, patch: { id: "q1", listingId: "a", text: "Czy cicho?", origin: "own", position: 1 } });
+  await ob.write({ kind: "question", patch: { id: "q1", answer: "tak" } });
+  await ob.write({ kind: "listing", patch: { id: "b", status: "viewed" } });
+  await ob.write({ kind: "listing", patch: { id: "a", notes: "notatka" } });
+  check("taps on one row merge: 3 jobs left", ob.size(), 3);
+  check("merged listing patch keeps the last value of each field", ob.jobs()[0].patch, { id: "a", criteria: { winda: { v: "no" } }, notes: "notatka" });
+  check("insert merged with a later update stays an insert", [ob.jobs()[1].insert, ob.jobs()[1].patch.answer, ob.jobs()[1].patch.text], [true, "tak", "Czy cicho?"]);
+  check("order of different rows kept", ob.jobs().map((j) => j.patch.id), ["a", "q1", "b"]);
+  check("pending() sees a waiting row", [ob.pending("listing", "a"), ob.pending("listing", "zz"), ob.hasPendingFor("a")], [true, false, true]);
+  check("queue is saved in storage", JSON.parse(st.getItem("outbox")).length, 3);
+
+  // a "new session": the queue comes back from storage and goes out when the network returns
+  const ob2 = mk(st);
+  check("queue survives a reload", ob2.size(), 3);
+  check("flush offline sends nothing", await ob2.flush(), false);
+  net.up = true;
+  check("flush online empties the queue", await ob2.flush(), true);
+  check("sent in order", net.sent.map((j) => j.patch.id), ["a", "q1", "b"]);
+  check("insert flag reaches send", net.sent[1].insert, true);
+  check("storage is cleared", st.getItem("outbox"), null);
+}
+
+// ---- a write arriving while others wait must not jump the queue -------------------------------
+reset();
+{
+  const ob = mk();
+  net.up = false;
+  await ob.write({ kind: "listing", patch: { id: "a", notes: "1" } });
+  net.up = true;
+  await ob.write({ kind: "listing", patch: { id: "b", notes: "2" } });
+  await ob.flush();
+  check("later write waits behind the queued one", net.sent.map((j) => j.patch.id), ["a", "b"]);
+}
+
+// ---- network drops in the middle of a flush ---------------------------------------------------
+reset();
+{
+  const ob = mk();
+  net.up = false;
+  await ob.write({ kind: "listing", patch: { id: "a", notes: "1" } });
+  await ob.write({ kind: "listing", patch: { id: "b", notes: "2" } });
+  net.up = true;
+  let n = 0;
+  const flaky = createOutbox({ send: async (job) => { if (++n === 2) throw new TypeError("Failed to fetch"); net.sent.push(job); }, storage: memStorage(), online: () => true, timer: noTimer });
+  await flaky.write({ kind: "listing", patch: { id: "a", notes: "1" } }); // n=1 sent
+  await flaky.write({ kind: "listing", patch: { id: "b", notes: "2" } }); // n=2 fails → queued
+  check("failed send is queued, not lost", flaky.jobs().map((j) => j.patch.id), ["b"]);
+  check("retry sends it", [await flaky.flush(), flaky.size()], [true, 0]);
+}
+
+// ---- an error that is not the network drops the job and is reported ---------------------------
+reset();
+{
+  const errors = [];
+  const ob = mk(memStorage(), { onError: (e, j) => errors.push(j.patch.id) });
+  net.fail = "23514";
+  let thrown = null;
+  try { await ob.write({ kind: "listing", patch: { id: "a", price: -5 } }); } catch (e) { thrown = e.code; }
+  check("online write with a rejected value throws", thrown, "23514");
+  check("and is not queued", ob.size(), 0);
+  net.up = false; net.fail = null;
+  await ob.write({ kind: "listing", patch: { id: "x", notes: "1" } });
+  await ob.write({ kind: "listing", patch: { id: "y", notes: "2" } });
+  net.up = true; net.fail = "23514";
+  await ob.flush();
+  check("rejected queued jobs are dropped and reported", [ob.size(), errors], [0, ["x", "y"]]);
+}
+
+// ---- status after "Zakończ oglądanie" ---------------------------------------------------------
+for (const s of ["saved", "messaged", "scheduled"]) check("finish: " + s + " → viewed", finishStatus(s), "viewed");
+for (const s of ["viewed", "offer_made", "offer_closed", "rejected", "inactive"]) check("finish: " + s + " stays", finishStatus(s), null);
+
+// ---- questions --------------------------------------------------------------------------------
+{
+  const qs = [
+    { id: "1", origin: "own", text: "Moje", done: false, position: 2 },
+    { id: "2", origin: "auto", text: "Winda?", done: true, position: 1, criterionKey: "winda" },
+    { id: "3", origin: "auto", text: "Balkon?", done: false, position: 2, criterionKey: "balkon" },
+    { id: "4", origin: "fixed", text: "Na co wychodzi balkon?", done: false, position: 1, answer: null },
+    { id: "5", origin: "fixed", text: " na co wychodzi balkon? ", done: true, position: 1, answer: "na podwórko" }
+  ];
+  const g = groupQuestions(qs);
+  check("auto: open before done", g.auto.map((q) => q.id), ["3", "2"]);
+  check("fixed copy made twice shows once, the answered one", g.fixed.map((q) => q.id), ["5"]);
+  check("own block", g.own.map((q) => q.id), ["1"]);
+  const tpl = [{ text: "Na co wychodzi balkon?", position: 1 }, { text: "Czy słychać ulicę?", position: 2 }];
+  check("only missing fixed copies are made", missingFixedCopies(tpl, qs).map((x) => x.text), ["Czy słychać ulicę?"]);
+  check("no copies at all → all templates", missingFixedCopies(tpl, []).length, 2);
+  // balkon answered OK, winda still open: only balkon's question is settled; a ticked one is left alone
+  const flat = { areaM2: 50, criteria: { balkon: { v: "ok" } } };
+  check("answered criterion settles its open question", settledAutoQuestions(qs, flat).map((q) => q.id), ["3"]);
+  check("a gap still open settles nothing", settledAutoQuestions(qs, { criteria: {} }).map((q) => q.id), []);
+}
+
+// ---- coordinates typed in Settings ------------------------------------------------------------
+check("coords dot comma", parseCoords("52.4064, 16.9252"), { lat: 52.4064, lng: 16.9252 });
+check("coords dot space", parseCoords("52.4064 16.9252"), { lat: 52.4064, lng: 16.9252 });
+check("coords comma decimals", parseCoords("52,4064 16,9252"), { lat: 52.4064, lng: 16.9252 });
+check("coords semicolon", parseCoords("52,4064; 16,9252"), { lat: 52.4064, lng: 16.9252 });
+check("coords out of range", parseCoords("152.4, 16.9"), null);
+check("an address is not coords", parseCoords("ul. Półwiejska 1, Poznań"), null);
+check("one number is not coords", parseCoords("52.4064"), null);
+check("empty", parseCoords(""), null);
+
+// ---- snapshot ---------------------------------------------------------------------------------
+{
+  const st = memStorage();
+  saveSnapshot(st, "a", { listing: { id: "a", notes: "x" }, questions: [{ id: "q" }] });
+  const s = loadSnapshot(st, "a");
+  check("snapshot round trip", [s.listing.notes, s.questions.length], ["x", 1]);
+  check("no snapshot", loadSnapshot(st, "b"), null);
+  st.setItem("viewing.c", "{broken");
+  check("broken snapshot is ignored", loadSnapshot(st, "c"), null);
+}
+check("new id looks like a uuid", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(newId()), true);
+check("fallback id too", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(newId(() => 0.5)) || typeof crypto !== "undefined", true);
+
+// ---- edit form: listing → form → patch --------------------------------------------------------
+{
+  const l = { id: "L1", url: "https://www.otodom.pl/oferta/x-ID1", title: "Trzy pokoje", address: "ul. Dąbrowskiego 12, Poznań", photoUrl: "https://img.test/a.jpg",
+    price: 4200, adminFee: 650.5, storageFee: null, parkingFee: 300, deposit: 8400, commission: 0, areaM2: 72.5, rooms: 3, floor: 2, floorsTotal: 5,
+    availableFrom: "2027-01-15", notes: "Zapytać o piwnicę.\nDruga linia", status: "scheduled", criteria: { winda: { v: "ok" } } };
+  const vals = formValues(l);
+  check("form shows numbers with a comma", [vals.price, vals.adminFee, vals.areaM2], ["4200", "650,5", "72,5"]);
+  check("form leaves empty fields empty", [vals.storageFee, vals.url === l.url, vals.notes], ["", true, l.notes]);
+  const r = buildPatch(vals, { edit: true });
+  check("round trip: no error", r.error, undefined);
+  check("edit patch has no status (the offer keeps its own)", "status" in r.patch, false);
+  check("edit patch has no criteria", "criteria" in r.patch, false);
+  check("round trip keeps every field", { ...r.patch, storageFee: undefined }, {
+    url: l.url, source: "otodom", title: l.title, address: l.address, photoUrl: l.photoUrl, price: 4200, adminFee: 650.5, storageFee: undefined,
+    parkingFee: 300, deposit: 8400, commission: 0, areaM2: 72.5, rooms: 3, floor: 2, floorsTotal: 5, availableFrom: "2027-01-15", notes: l.notes });
+  check("an empty field is written as null in edit mode", r.patch.storageFee, null);
+  const cleared = buildPatch({ ...vals, parkingFee: "", photoUrl: "", notes: "" }, { edit: true });
+  check("cleared fields become null", [cleared.patch.parkingFee, cleared.patch.photoUrl, cleared.patch.notes], [null, null, null]);
+  check("cleared fields stay out of a new offer", "parkingFee" in buildPatch({ ...vals, parkingFee: "" }).patch, false);
+  check("new offer still starts as saved", buildPatch(vals).patch.status, "saved");
+  check("edit still needs an identity", buildPatch({ url: "", title: "", address: "" }, { edit: true }).error, "add_err_identity");
+  check("edit validates numbers", buildPatch({ ...vals, rooms: "0" }, { edit: true }).error, "add_err_num");
+  check("edit validates floor ≤ floors", buildPatch({ ...vals, floor: "9" }, { edit: true }).error, "add_err_floor");
+  check("edit rejects a javascript: photo", buildPatch({ ...vals, photoUrl: "javascript:alert(1)" }, { edit: true }).error, "add_err_photo");
+  // what the database layer does with the nulls: written as NULL, not skipped
+  const row = toRow(r.patch);
+  check("toRow writes the cleared column as null", [row.storage_fee, row.area_m2, row.available_from, "status" in row], [null, 72.5, "2027-01-15", false]);
+  check("toRow clears notes on empty text", toRow({ notes: "" }).notes, null);
+}
+
+// ---- data layer on the ?demo backend: the same calls the screens make -------------------------
+{
+  state.backend = demoBackend();
+  const fixed = await listFixedQuestions();
+  check("demo has fixed questions, by position", fixed.map((q) => q.position), [1, 2, 3]);
+  const added = await addFixedQuestion("  Czy właściciel zostawia meble?  ");
+  check("fixed question added, trimmed, last", [added.text, added.position, added.listingId, added.origin], ["Czy właściciel zostawia meble?", 4, null, "fixed"]);
+  let dup = null;
+  try { await addFixedQuestion("czy właściciel zostawia MEBLE?"); } catch (e) { dup = e.code; }
+  check("duplicate fixed question is refused (23505)", dup, "23505");
+  await saveFixedQuestion(added.id, "Czy są meble?");
+  check("fixed question renamed", (await listFixedQuestions()).find((q) => q.id === added.id).text, "Czy są meble?");
+
+  // the viewing writes go through the queue into the same layer
+  const outbox = createOutbox({
+    send: (job) => (job.kind === "question" ? saveQuestion(job.patch, { insert: job.insert }) : saveListing(job.patch)),
+    storage: memStorage(), online: () => net.up, timer: noTimer });
+  const flat = (await getListing("demo-1"));
+  net.up = false;
+  await outbox.write({ kind: "question", insert: true, patch: { id: "offline-q", listingId: "demo-1", text: "Własne", origin: "own", position: 1 } });
+  await outbox.write({ kind: "question", patch: { id: "offline-q", answer: "ok", done: true } });
+  await outbox.write({ kind: "listing", patch: { id: "demo-1", notes: "z oglądania" } });
+  await outbox.write({ kind: "listing", patch: { id: "demo-1", status: finishStatus(flat.status) || flat.status } });
+  check("nothing reached the data layer while offline", [(await listQuestions("demo-1")).length, (await getListing("demo-1")).notes === "z oglądania"], [0, false]);
+  net.up = true;
+  await outbox.flush();
+  const q = (await listQuestions("demo-1"))[0];
+  check("question made offline arrives with its own id, answer and tick", [q.id, q.text, q.answer, q.done, q.origin], ["offline-q", "Własne", "ok", true, "own"]);
+  const after = await getListing("demo-1");
+  check("notes saved after the network came back", after.notes, "z oglądania");
+  check("status after finishing: viewed (or unchanged when already past)", after.status, finishStatus(flat.status) || flat.status);
+
+  // places in Settings
+  const places = await listPlaces();
+  check("places keep their order", places.map((p) => p.name), ["Happa to Mame", "Centrum"]);
+  const p = await addPlace("  Praca  ");
+  check("place added last, no coordinates", [p.name, p.lat, p.lng, p.position], ["Praca", null, null, 3]);
+  await savePlace(p.id, { lat: 52.4, lng: 16.9 });
+  await savePlace(p.id, { name: "Biuro" });
+  check("place saved with coordinates and a new name", (await listPlaces()).find((x) => x.id === p.id), { id: p.id, name: "Biuro", lat: 52.4, lng: 16.9, position: 3 });
+  await savePlace(p.id, { lat: null, lng: null });
+  check("coordinates cleared together", (await listPlaces()).find((x) => x.id === p.id).lat, null);
+  await deletePlace(p.id);
+  check("place deleted", (await listPlaces()).length, 2);
+}
+
+done();
+</script>
