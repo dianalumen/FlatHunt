@@ -10,7 +10,7 @@ Każdy plik wklejasz **w całości** w nowe zapytanie (*New query*) i klikasz **
 |---|---|---|---|
 | 0 | (opcjonalnie) sprawdź, że oba konta są w tym samym domu Kuchni | zapytanie z sekcji „0” poniżej | dwa wiersze z **tym samym**, niepustym `household_id` |
 | 1 | schemat | `supabase/flat_schema.sql` | „Success. No rows returned” |
-| 2 | testy | `supabase/flat_tests.sql` | wiersz 0: `PASS`, `SUMMARY`, „134 passed, 0 failed” |
+| 2 | testy | `supabase/flat_tests.sql` | wiersz 0: `PASS`, `SUMMARY`, „133 passed, 0 failed” |
 | 3 | stałe miejsca i pytania | `supabase/flat_seed.sql` (najpierw wpisz e-mail na górze pliku) | 6 wierszy: 2 × `place`, 4 × `question` |
 | 4 | (opcjonalnie) testy Kuchni i HomeCafe | `supabase/tests.sql` z Kuchni, `supabase/cafe_tests.sql` z HomeCafe | jak dotąd: wiersz 0 `PASS` |
 
@@ -37,7 +37,7 @@ Komunikat `publication supabase_realtime not found; skipping realtime setup` (w 
 
 ## 2. Testy: co znaczy wynik
 
-- Wiersz 0 (`SUMMARY`) mówi `PASS` i „134 passed, 0 failed”. To jest oczekiwany wynik.
+- Wiersz 0 (`SUMMARY`) mówi `PASS` i „133 passed, 0 failed”. To jest oczekiwany wynik.
 - Jeśli jest `FAIL`, skopiuj wszystkie wiersze z `FAIL` (kolumna `detail` mówi, co wróciło) i wklej je do sesji.
 - Wiersz „test run stopped early at step: …” oznacza, że test przerwał się w danym kroku. Też go skopiuj.
 - Testy tworzą fałszywych użytkowników (`flat-test-…@example.test`), dwa domy i dane, a na końcu wszystko wycofują. W bazie nic nie zostaje.
