@@ -28,7 +28,7 @@ declare
   -- ↑↑↑ fill in ↑↑↑
   v_household uuid;
 begin
-  if v_email = 'ty@example.com' then
+  if lower(v_email) like '%@example.com' then
     raise exception 'Put your e-mail into v_email at the top of flat_seed.sql';
   end if;
 
