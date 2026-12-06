@@ -31,7 +31,7 @@ PR-y #1 (krok 0), #2 (krok 1) i #3 (krok 2) scalone do `main` jako merge commity
 ## Otwarte
 
 1. ⏸ **GitHub Pages nie jest włączone w repo** (API `repos/…/pages` zwraca 404), więc pierwszy deploy po scaleniu #3 padł na `configure-pages`. Do zrobienia: *Settings → Pages → Source: GitHub Actions*, potem *Actions → Deploy to GitHub Pages → Re-run*. Sekrety `SUPABASE_URL` i `SUPABASE_KEY` są.
-2. ⏸ SETUP-DB kroki 1–3 w SQL Editorze; wiersze `FAIL` do sesji 1T.
+2. Baza założona 6.12.2026 (SETUP-DB kroki 1–3). Pierwsze uruchomienie wyłapało trzy błędy kroku 1, poprawione w gałęzi `fix-1-floor-check`: kolizja nazwy `flat_listings_floor_check` z automatyczną nazwą checka kolumny `floor` (42710), `%` we wzorcach `ilike` wewnątrz `format()` w `flat_tests.sql` (22023) i zabezpieczenie `v_email` w seedzie łapiące się na „zamień wszystkie”. Seed: Happa to Mame i Centrum bez współrzędnych, 4 stałe pytania. ⏸ Wynik pełnego `flat_tests.sql` po poprawce do potwierdzenia.
 3. Drobiazg dla kroku 6: `listPlaces()` sortuje po `created_at`, a `flat_places` ma kolumnę `position`.
 4. Pierwsza weryfikacja w przeglądarce (testy, 375 px w `?demo`) przypada krokom fali C, każdy sprawdza swój ekran.
 
