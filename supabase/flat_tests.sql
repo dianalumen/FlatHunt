@@ -172,8 +172,8 @@ begin
                         where p.schemaname = 'public' and p.tablename = t
                           and p.policyname = 'household members' and p.cmd = 'ALL'
                           and p.roles = array['authenticated']::name[]
-                          and p.qual ilike '%current_household()%'
-                          and p.with_check ilike '%current_household()%')$q$,
+                          and p.qual ilike '%%current_household()%%'
+                          and p.with_check ilike '%%current_household()%%')$q$,
       flat_tables));
     log := log || pg_temp.ft_res(s = 'NULL', 'every flat_ table has exactly the one "household members" policy', 'tables: ' || s);
 
@@ -229,7 +229,7 @@ begin
       select string_agg(t, ', ') from unnest(%L::text[]) t
       where not exists (select 1 from information_schema.columns c
                         where c.table_schema = 'public' and c.table_name = t and c.column_name = 'household_id'
-                          and c.is_nullable = 'NO' and c.column_default ilike '%current_household()%')$q$,
+                          and c.is_nullable = 'NO' and c.column_default ilike '%%current_household()%%')$q$,
       flat_tables));
     log := log || pg_temp.ft_res(s = 'NULL', 'household_id is not null default current_household() everywhere', 'tables: ' || s);
 
