@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>list tests</title>
+<style>body{font:14px system-ui;margin:24px}#sum.ok{color:#1E5B2A}#sum.bad{color:#B3261E}li.bad{color:#B3261E}code{font-size:12px}</style>
+<h1 id="sum">…</h1>
+<ul id="out"></ul>
+<script type="module">
+import { runner } from "./runner.js";
+import { fmtPrice, streetOf, safeUrl, telHref, routeUrl, sourceOf, normalizeUrl, metaLine } from "../js/shared/listing-fmt.js";
+import { warsawDay, warsawTime, warsawToIso, addDays, groupViewings } from "../js/shared/when.js";
+import { NEXT_STATUS, STATUS_TONE, STATUS_ORDER } from "../js/shared/status-flow.js";
+import { STATUSES } from "../js/data/listings.js";
+import { visibleListings } from "../js/views/list.js";
+import { buildPatch } from "../js/views/add.js";
+const { check, truthy, done } = runner();
+const NB = " ";
+
+// price and text helpers
+check("price with thousands", fmtPrice(4750), "4" + NB + "750" + NB + "zł");
+check("price under 1000", fmtPrice(950), "950" + NB + "zł");
+check("price rounds", fmtPrice(5199.6), "5" + NB + "200" + NB + "zł");
+check("price empty", fmtPrice(null), "0" + NB + "zł");
+check("street", streetOf("ul. Dąbrowskiego 12, Poznań"), "ul. Dąbrowskiego 12");
+check("street without comma", streetOf("Św. Marcin 30"), "Św. Marcin 30");
+check("street null", streetOf(null), "");
+check("safeUrl http", safeUrl("https://www.olx.pl/x"), "https://www.olx.pl/x");
+check("safeUrl rejects javascript", safeUrl("javascript:alert(1)"), "");
+check("safeUrl rejects spaces", safeUrl("https://a.pl/x y"), "");
+check("tel strips spaces", telHref("+48 600 100 200"), "tel:+48600100200");
+check("tel strips injected chars", telHref("600\"><b>100"), "tel:600100");
+check("tel too short", telHref("12"), "");
+check("route from coordinates", routeUrl({ lat: 52.4, lng: 16.9, address: "x" }), "https://www.google.com/maps/dir/?api=1&destination=52.4%2C16.9");
+check("route from address", routeUrl({ address: "ul. Zielona 1, Poznań" }), "https://www.google.com/maps/dir/?api=1&destination=ul.%20Zielona%201%2C%20Pozna%C5%84");
+check("route without place", routeUrl({}), "");
+check("source otodom", sourceOf("https://www.otodom.pl/pl/oferta/x"), "otodom");
+check("source olx", sourceOf("https://www.olx.pl/d/oferta/x"), "olx");
+check("source not fooled by lookalike", sourceOf("https://otodom.pl.evil.com/x"), "other");
+check("source garbage", sourceOf("nope"), "other");
+check("normalize drops hash, utm and trailing slash", normalizeUrl("https://www.olx.pl/d/oferta/x/?utm_source=a&fbclid=1#top"), "https://www.olx.pl/d/oferta/x");
+check("normalize keeps real query", normalizeUrl("https://a.pl/x?id=5"), "https://a.pl/x?id=5");
+check("normalize empty", normalizeUrl("  "), "");
+check("meta line", metaLine({ areaM2: 72, rooms: 3, floor: 2 }), "72 m² · 3 pokoje · piętro 2");
+check("meta ground floor", metaLine({ areaM2: 49, rooms: 1, floor: 0 }), "49 m² · 1 pokój · parter");
+check("meta unknowns skipped", metaLine({ areaM2: 50 }), "50 m²");
+
+// Warsaw time (D-06): winter UTC+1, summer UTC+2
+check("winter 17:30 → 16:30Z", warsawToIso("2026-12-07", "17:30"), "2026-12-07T16:30:00.000Z");
+check("summer 17:30 → 15:30Z", warsawToIso("2027-07-07", "17:30"), "2027-07-07T15:30:00.000Z");
+check("round trip day", warsawDay(warsawToIso("2026-12-07", "00:30")), "2026-12-07");
+check("round trip time", warsawTime(warsawToIso("2026-12-07", "09:05")), "09:05");
+check("late evening stays on its day", warsawDay("2026-12-07T23:30:00Z"), "2026-12-08");
+check("DST day 2027-03-28 12:00 is summer time", warsawToIso("2027-03-28", "12:00"), "2027-03-28T10:00:00.000Z");
+check("addDays over year end", addDays("2026-12-31", 1), "2027-01-01");
+check("addDays back over month", addDays("2027-03-01", -1), "2027-02-28");
+
+// grouping: now = 7 Dec 2026, 10:00 Warsaw
+const now = new Date(warsawToIso("2026-12-07", "10:00"));
+const v = (id, day, time, status = "scheduled") => ({ id, status, viewingAt: warsawToIso(day, time) });
+const g = groupViewings([
+  v("b", "2026-12-07", "18:00"), v("a", "2026-12-07", "09:00"), v("late", "2026-12-07", "23:30"),
+  v("t", "2026-12-08", "12:00"), v("l2", "2026-12-20", "10:00"), v("l1", "2026-12-09", "10:00"),
+  v("viewed", "2026-12-07", "20:00", "viewed"), v("old", "2026-12-06", "20:00")
+], now);
+check("today group, soonest first (earlier today still counts)", g.today.map((x) => x.id), ["a", "b", "late"]);
+check("tomorrow group", g.tomorrow.map((x) => x.id), ["t"]);
+check("later group, soonest first", g.later.map((x) => x.id), ["l1", "l2"]);
+check("other statuses and past days are left out", [...g.today, ...g.tomorrow, ...g.later].some((x) => x.id === "viewed" || x.id === "old"), false);
+
+// statuses
+check("every status has a tone", STATUSES.every((s) => STATUS_TONE[s]), true);
+check("order covers all statuses", [...STATUS_ORDER].sort(), [...STATUSES].sort());
+check("next steps follow the funnel", [NEXT_STATUS.saved, NEXT_STATUS.messaged, NEXT_STATUS.scheduled, NEXT_STATUS.viewed, NEXT_STATUS.offer_made], ["messaged", "scheduled", "viewed", "offer_made", "offer_closed"]);
+check("no next step after the funnel", [NEXT_STATUS.offer_closed, NEXT_STATUS.rejected, NEXT_STATUS.inactive], [undefined, undefined, undefined]);
+
+// filter + search
+const L = [
+  { id: 1, status: "saved", title: "Trzy pokoje", address: "ul. Zielona 1" },
+  { id: 2, status: "rejected", title: "Za mała", address: "ul. Czerwona 2" },
+  { id: 3, status: "inactive", title: "Zdjęta", address: "ul. Zielona 3" },
+  { id: 4, status: "scheduled", title: "Jasne", address: "ul. Żółta 4", contactName: "Pani Anna" }
+];
+check("default hides rejected and inactive", visibleListings(L, "all", "").map((x) => x.id), [1, 4]);
+check("status filter shows that status only", visibleListings(L, "rejected", "").map((x) => x.id), [2]);
+check("search by street, case-insensitive", visibleListings(L, "all", "ZIELONA").map((x) => x.id), [1]);
+check("search keeps Polish letters", visibleListings(L, "all", "żółta").map((x) => x.id), [4]);
+check("search by contact", visibleListings(L, "all", "anna").map((x) => x.id), [4]);
+check("search inside a status filter", visibleListings(L, "inactive", "zielona").map((x) => x.id), [3]);
+
+// add form
+const ok = buildPatch({ url: "https://www.otodom.pl/pl/oferta/x/?utm_medium=a#y", price: "4 200,50", adminFee: "650", rooms: "3", floor: "2", floorsTotal: "5", title: "  ", notes: " hej " });
+check("add: patch", ok.patch, { status: "saved", url: "https://www.otodom.pl/pl/oferta/x", source: "otodom", price: 4200.5, adminFee: 650, rooms: 3, floor: 2, floorsTotal: 5, notes: "hej" });
+check("add: needs link, title or address", buildPatch({ price: "100" }).error, "add_err_identity");
+check("add: address alone is enough", !!buildPatch({ address: "ul. Zielona 1" }).patch, true);
+check("add: rejects non-http link", buildPatch({ url: "javascript:alert(1)" }).error, "add_err_url");
+check("add: rejects non-http photo", buildPatch({ title: "x", photoUrl: "data:image/png;base64,AA" }).error, "add_err_photo");
+check("add: rejects text in a number field", buildPatch({ title: "x", price: "abc" }), { error: "add_err_num", field: "price" });
+check("add: rejects negative price", buildPatch({ title: "x", price: "-5" }).error, "add_err_num");
+check("add: rejects zero area", buildPatch({ title: "x", areaM2: "0" }).field, "areaM2");
+check("add: rooms must be whole", buildPatch({ title: "x", rooms: "2.5" }).field, "rooms");
+check("add: floor above building", buildPatch({ title: "x", floor: "6", floorsTotal: "5" }), { error: "add_err_floor", field: "floor" });
+check("add: ground floor 0 is kept", buildPatch({ title: "x", floor: "0" }).patch.floor, 0);
+check("add: empty numbers are left out", "price" in buildPatch({ title: "x", price: "" }).patch, false);
+done();
+</script>
