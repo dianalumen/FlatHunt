@@ -11,7 +11,7 @@ import { esc, toast, errorText, store, icon } from "../ui.js";
 import { screenHead } from "../shared/screen.js";
 import { listListings, listPlaces, saveListing, subscribe, totalPrice, STATUSES, HIDDEN_BY_DEFAULT } from "../data/listings.js";
 import { savePlaceCoords } from "../data/places.js";
-import { hasCoords, nearestPlaces, fmtDistance, gmapsRoute, gmapsNearby, TRAVEL_MODES, geocode, loadLeaflet } from "../shared/geo.js";
+import { hasCoords, nearestPlaces, fmtDistance, gmapsRoute, gmapsNearby, TRAVEL_MODES, geocode, loadLeaflet, startView, parseView } from "../shared/geo.js";
 import { routes } from "./routes.js"; // read at click time only (circular import: routes.js imports this file)
 
 // Same tones as the status chips of step 3 (js/shared/status-flow.js).
@@ -19,7 +19,6 @@ const TONE = {
   saved: "grey", messaged: "blue", scheduled: "yellow", viewed: "green",
   offer_made: "green", offer_closed: "grey", rejected: "red", inactive: "grey"
 };
-const POLAND = { center: [52.07, 19.48], zoom: 6 };
 // Esri Light Gray Canvas: free, no API key (CARTO basemaps started to require one in 2026).
 // Base + a separate labels layer; native tiles stop at zoom 16, Leaflet upscales beyond.
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
@@ -50,7 +49,7 @@ export default {
   mount(root) {
     root.classList.remove("enter"); // a transformed ancestor would break the fixed full-screen map
     document.body.classList.add("map-on");
-    S = { root, map: null, L: null, listings: [], places: [], markers: [], placeMarkers: [], selected: null, sheet: null, placing: null, unsub: null, shown: loadShown() };
+    S = { root, map: null, L: null, listings: [], places: [], markers: [], placeMarkers: [], selected: null, sheet: null, placing: null, unsub: null, shown: loadShown(), seq: 0, saved: parseView(store("mapView")), markerSig: "" };
     root.addEventListener("click", onClick);
     root.addEventListener("submit", onSubmit);
     document.addEventListener("keydown", onKey);
@@ -113,7 +112,14 @@ function build(s) {
     '<div class="map-top"><div class="map-chips" role="group" aria-label="' + esc(t("map_filter")) + '"></div></div>' +
     '<div class="map-bar" hidden></div>' +
     '<section class="map-sheet" hidden></section></section>';
-  s.map = L.map(s.root.querySelector(".map-canvas"), { zoomControl: false, center: POLAND.center, zoom: POLAND.zoom });
+  // Start on the last view if there is one; otherwise on Poznań until the first data load fits the offers.
+  const v0 = startView(s.saved, []);
+  s.map = L.map(s.root.querySelector(".map-canvas"), { zoomControl: false, center: v0.center, zoom: v0.zoom });
+  s.map.on("moveend", () => {
+    if (s !== S) return;
+    const c = s.map.getCenter();
+    store("mapView", JSON.stringify({ lat: round6(c.lat), lng: round6(c.lng), zoom: s.map.getZoom() }));
+  });
   L.tileLayer(TILES, { maxNativeZoom: 16, maxZoom: 19, attribution: ATTRIBUTION }).addTo(s.map);
   L.tileLayer(LABELS, { maxNativeZoom: 16, maxZoom: 19 }).addTo(s.map);
   s.map.on("click", (e) => onMapClick(s, e));
@@ -133,10 +139,13 @@ function positionTop() {
   S.root.style.setProperty("--map-top", b > 0 ? Math.round(b + 8) + "px" : "calc(var(--safe-t) + 12px)");
 }
 
+// Reloads can overlap (realtime echo of our own save, the partner's edits): only the newest result
+// is painted, so an older answer never wipes a pin that was just saved.
 async function reload(s, fit) {
+  const mine = ++s.seq;
   try {
     const [listings, places] = await Promise.all([listListings(), listPlaces()]);
-    if (s !== S) return;
+    if (s !== S || mine !== s.seq) return;
     s.listings = listings;
     s.places = places;
   } catch (e) {
@@ -146,6 +155,7 @@ async function reload(s, fit) {
   paintChips(s);
   paintMarkers(s);
   if (fit) fitAll(s);
+  if (s.placing) return; // never touch sheets while a pin is being placed
   if (s.sheet === "card") {
     const l = s.listings.find((x) => x.id === s.selected);
     if (l) openCard(s, l.id, false); else closeSheet(s);
@@ -170,11 +180,11 @@ function paintChips(s) {
   const counts = {};
   s.listings.forEach((l) => { counts[l.status] = (counts[l.status] || 0) + 1; });
   const miss = missing(s).length;
-  s.root.querySelector(".map-chips").innerHTML =
+  setHtml(s.root.querySelector(".map-chips"),
     (miss ? '<button type="button" class="chip map-miss" data-act="missing">' + esc(t("map_missing", { n: miss })) + "</button>" : "") +
     STATUSES.filter((st) => counts[st]).map((st) =>
       '<button type="button" class="chip" data-act="filter" data-status="' + st + '" aria-pressed="' + s.shown.has(st) + '">' +
-      '<i class="dot ' + TONE[st] + '"></i>' + esc(t("status_" + st)) + " " + fmtNum(counts[st]) + "</button>").join("");
+      '<i class="dot ' + TONE[st] + '"></i>' + esc(t("status_" + st)) + " " + fmtNum(counts[st]) + "</button>").join(""));
 }
 
 function pinHtml(l, on) {
@@ -183,6 +193,11 @@ function pinHtml(l, on) {
 
 function paintMarkers(s) {
   const L = s.L;
+  // Rebuilding markers on every realtime event would swallow taps; repaint only when something shows differently.
+  const sig = JSON.stringify([s.selected, visible(s).filter(hasCoords).map((l) => [l.id, l.lat, l.lng, l.status, totalPrice(l), name(l)]),
+    s.places.filter(hasCoords).map((p) => [p.id, p.lat, p.lng, p.name])]);
+  if (sig === s.markerSig) return;
+  s.markerSig = sig;
   s.markers.forEach((m) => m.remove());
   s.placeMarkers.forEach((m) => m.remove());
   s.markers = visible(s).filter(hasCoords).map((l) => {
@@ -201,11 +216,11 @@ function paintMarkers(s) {
   }).addTo(s.map));
 }
 
+// First load: the saved view wins; otherwise fit the offers that have a pin; otherwise Poznań.
 function fitAll(s) {
-  const pts = [...visible(s), ...s.places].filter(hasCoords).map((p) => [p.lat, p.lng]);
-  if (!pts.length) s.map.setView(POLAND.center, POLAND.zoom);
-  else if (pts.length === 1) s.map.setView(pts[0], 15);
-  else s.map.fitBounds(pts, { paddingTopLeft: [32, 96], paddingBottomRight: [32, 120], maxZoom: 16 });
+  const v = startView(s.saved, visible(s));
+  if (v.bounds) s.map.fitBounds(v.bounds, { paddingTopLeft: [32, 96], paddingBottomRight: [32, 120], maxZoom: 16 });
+  else s.map.setView(v.center, v.zoom);
 }
 
 // ------------------------------------------------------------------ events
@@ -266,11 +281,22 @@ function showSheet(s, kind, html) {
   if (s.placing) stopPlacing(s);
   const el = sheetEl(s);
   const fresh = el.hidden || s.sheet !== kind;
-  el.innerHTML = '<div class="sheet-grip" aria-hidden="true"></div>' +
-    '<button type="button" class="round sheet-x" data-act="close" aria-label="' + esc(t("map_close")) + '">' + CLOSE + "</button>" + html;
+  const changed = setHtml(el, '<div class="sheet-grip" aria-hidden="true"></div>' +
+    '<button type="button" class="round sheet-x" data-act="close" aria-label="' + esc(t("map_close")) + '">' + CLOSE + "</button>" + html);
   el.hidden = false;
-  if (fresh) { el.classList.remove("up"); void el.offsetWidth; el.classList.add("up"); }
   s.sheet = kind;
+  if (!changed && !fresh) return false;
+  if (fresh) { el.classList.remove("up"); void el.offsetWidth; el.classList.add("up"); }
+  return true;
+}
+
+// Replaces innerHTML only when the markup really changed; true when it did.
+const lastHtml = new WeakMap();
+function setHtml(el, html) {
+  if (lastHtml.get(el) === html && el.innerHTML !== "") return false;
+  el.innerHTML = html;
+  lastHtml.set(el, html);
+  return true;
 }
 
 function closeSheet(s) {
@@ -279,7 +305,7 @@ function closeSheet(s) {
   s.selected = null;
   s.target = null;
   const el = sheetEl(s);
-  if (el) { el.hidden = true; el.innerHTML = ""; }
+  if (el) { el.hidden = true; el.innerHTML = ""; lastHtml.delete(el); }
   if (had) paintMarkers(s);
 }
 
@@ -290,7 +316,7 @@ function openCard(s, id, pan) {
   s.selected = id;
   if (changed) paintMarkers(s);
   if (pan && hasCoords(l)) s.map.panTo([l.lat, l.lng]);
-  showSheet(s, "card", cardHtml(s, l));
+  if (!showSheet(s, "card", cardHtml(s, l))) return;
   const img = sheetEl(s).querySelector(".mc-photo img");
   if (img) img.addEventListener("error", () => { img.replaceWith(document.createRange().createContextualFragment(icon("home"))); });
 }
@@ -441,11 +467,12 @@ async function savePin(s) {
     if (p.target.kind === "place") await savePlaceCoords(p.target.id, at.lat, at.lng);
     else await saveListing({ id: p.target.id, lat: at.lat, lng: at.lng });
   } catch (e) {
-    if (s === S) { toast(errorText(e)); if (btn) btn.disabled = false; }
+    console.error("map: saving the pin failed", e);
+    if (s === S && s.placing === p) { toast(errorText(e)); if (btn) btn.disabled = false; } // stay in placing mode, try again
     return;
   }
   if (s !== S) return;
-  stopPlacing(s);
+  if (s.placing === p) stopPlacing(s);
   toast(t("map_saved"));
   await reload(s, false);
   if (s === S && p.target.kind === "listing") openCard(s, p.target.id, true);

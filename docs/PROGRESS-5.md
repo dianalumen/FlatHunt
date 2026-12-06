@@ -42,3 +42,19 @@ To dobry zakres dla 5T albo dla sesji koordynującej z działającą przeglądar
 - Ceny na pinezkach: lokalny formatter `price()` z grupowaniem także dla 4 cyfr („5 200 zł”), bo `pl-PL` w `toLocaleString` nie grupuje liczb czterocyfrowych. Gdy pojawi się wspólny `fmtPrice` (CONVENTIONS §6), podmienić.
 - Miejsca bez współrzędnych z seeda (Happa to Mame, Centrum): ustawiane z mapy (Nominatim po nazwie albo stuknięcie). Nazwa „Happa to Mame” może nie dać trafienia w Nominatim, wtedy zostaje stuknięcie w mapę.
 - `.claude/launch.json` w worktree (serwer podglądu na porcie 8765) jest lokalny i niezacommitowany.
+
+## Poprawki po deployu (6.12.2026, gałąź `fix-5-map` od `origin/main` = `ab43902`)
+
+Zgłoszenia użytkowniczki: „mapa nie działa”, „raz zapisałam pinezkę, potem nic już nie mogę ustawić”, „cały czas muszę przybliżać na Poznań”.
+
+- **Kafelki (po #8):** kafelki Esri Base i Reference zwracają 200 (także z `Referer` github.io i na z17), Nominatim odpowiada z `Access-Control-Allow-Origin: *`, wdrożony `map.js` ma już Esri i nie zostały w nim `{s}` ani `{r}`. W kodzie mapy nie znalazłem nic więcej do poprawy; „nie działa” to najpewniej kafelki CARTO (już naprawione), pusty widok Polski i problem z pinezkami poniżej.
+- **Zapis pinezki:** każde zdarzenie realtime wywoływało `reload()`, a ten przepisywał przez `innerHTML` chipy, otwartą kartę albo listę „Bez pinezki” i wszystkie znaczniki. Przy pętli zapisu kryteriów (naprawionej w #8) działo się to ciągle, więc stuknięcia w „Bez pinezki”, „Ustaw”, „Przesuń pinezkę” i w pinezki trafiały w podmienione elementy i przepadały. Do tego starszy `reload` mógł skończyć się po nowszym i narysować dane bez świeżej pinezki. Poprawki:
+  - numer sekwencji w `reload()`: rysowany jest tylko najnowszy wynik;
+  - `setHtml()`: chipy i karta zmieniają się tylko przy innym HTML-u, a znaczniki tylko przy innej sygnaturze (id, współrzędne, status, cena, wybór);
+  - `reload()` nie rusza karty, gdy trwa stawianie pinezki;
+  - błąd zapisu zostawia tryb stawiania i aktywny przycisk „Zapisz tutaj”, a w konsoli jest `console.error`;
+  - `geocode()` ma limit 10 s (`AbortController`), więc zawieszone zapytanie nie blokuje na zawsze wspólnej kolejki 1/s.
+- **Widok startowy:** `startView()` w `geo.js`: ostatni widok z `hunt.mapView` (zapisywany przy `moveend`, sprawdzany przez `parseView()`), inaczej oferty z pinezką (`fitBounds`, przy jednej ofercie zoom 15), inaczej Poznań 52.406, 16.925, zoom 12. Polska jako widok startowy zniknęła.
+- `tests/geo.html`: +13 sprawdzeń (`startView`, `parseView`, limit czasu `geocode` i działająca kolejka po nim). Synchroniczne przechodzą w JavaScriptCore.
+
+**Nie sprawdzone:** panel przeglądarki dalej odmawia nawigacji, więc nie widziałem mapy w przeglądarce. Nie sprawdzone są ponowne stawianie pinezek po pierwszym zapisie, widok startowy na 16 ofertach z koordynatami od koordynatora, asynchroniczne testy (`throttle`, `geocode`, limit czasu) i ładowanie kafelków Esri w samej apce. Przyczyny błędu 2 nie odtworzyłem na żywo: to diagnoza z kodu, a poprawki ją pokrywają.

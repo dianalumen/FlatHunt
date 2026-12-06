@@ -35,6 +35,31 @@ export function nearestPlaces(from, places, limit = 3) {
     .slice(0, limit);
 }
 
+// Where the map starts: the last view the user left (saved in hunt.mapView), else the offers with
+// a pin (bounds; one offer → zoom 15), else Poznań. Returns { center, zoom } or { bounds }.
+export const POZNAN = { center: [52.406, 16.925], zoom: 12 };
+
+export function startView(saved, points) {
+  if (saved) return { center: [saved.lat, saved.lng], zoom: saved.zoom };
+  const pts = (points || []).filter(hasCoords).map((p) => [Number(p.lat), Number(p.lng)]);
+  if (pts.length === 1) return { center: pts[0], zoom: 15 };
+  if (pts.length > 1) return { bounds: pts };
+  return { center: POZNAN.center.slice(), zoom: POZNAN.zoom };
+}
+
+// The stored view string → { lat, lng, zoom } or null when missing or broken.
+export function parseView(str) {
+  try {
+    const v = JSON.parse(str || "null");
+    if (!v || !hasCoords(v) || Math.abs(v.lat) > 85 || Math.abs(v.lng) > 180) return null;
+    const zoom = Number(v.zoom);
+    if (!Number.isFinite(zoom) || zoom < 3 || zoom > 19) return null;
+    return { lat: Number(v.lat), lng: Number(v.lng), zoom: Math.round(zoom) };
+  } catch (e) {
+    return null;
+  }
+}
+
 // Google Maps opens as a plain link (SPEC → Mapa i odległości). Coordinates only, 6 decimals (~10 cm).
 export const TRAVEL_MODES = ["walking", "bicycling", "driving", "transit"];
 const ll = (p) => Number(p.lat).toFixed(6) + "," + Number(p.lng).toFixed(6);
@@ -72,15 +97,29 @@ const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const nominatimQueue = throttle(1100);
 
 // "ul. Dąbrowskiego 12, Poznań" → { lat, lng, label } or null when nothing matches.
-// Throws on network or HTTP errors. fetchFn is injectable for tests.
-export function geocode(query, fetchFn = (u, o) => fetch(u, o)) {
+// Throws on network or HTTP errors and after timeoutMs (a hung request must not block the shared
+// queue for good). fetchFn is injectable for tests.
+export function geocode(query, fetchFn = (u, o) => fetch(u, o), timeoutMs = 10000) {
   const q = String(query || "").trim();
   if (!q) return Promise.resolve(null);
   const url = NOMINATIM + "?format=jsonv2&limit=1&countrycodes=pl&accept-language=pl&q=" + encodeURIComponent(q);
   return nominatimQueue(async () => {
-    const res = await fetchFn(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error("nominatim " + res.status);
-    const hit = (await res.json())[0];
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    let timer = 0;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => { if (ctrl) ctrl.abort(); reject(new Error("nominatim timeout")); }, timeoutMs);
+    });
+    let hits;
+    try {
+      hits = await Promise.race([timeout, (async () => {
+        const res = await fetchFn(url, { headers: { Accept: "application/json" }, signal: ctrl ? ctrl.signal : undefined });
+        if (!res.ok) throw new Error("nominatim " + res.status);
+        return res.json();
+      })()]);
+    } finally {
+      clearTimeout(timer);
+    }
+    const hit = (hits || [])[0];
     if (!hit) return null;
     const lat = Number(hit.lat), lng = Number(hit.lon);
     return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, label: hit.display_name || q } : null;
