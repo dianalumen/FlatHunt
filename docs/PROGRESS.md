@@ -12,10 +12,13 @@ Gałąź `step-0-docs`. Tylko dokumenty, bez kodu apki.
 - `docs/DISCREPANCIES.md`: 10 otwartych punktów, w tym 2 do decyzji (D-01 dom w Kuchni, D-02 cena łącznie).
 - Kuchnia i HomeCafe czytane tylko do odczytu, nic w nich nie zmieniono.
 
-## Czeka na Ciebie (⏸)
+## Decyzje (6.12.2026)
 
-1. Decyzje D-01 i D-02, „ok” albo zmiany dla D-03 do D-07.
-2. Akcje z D-08: Redirect URLs w Supabase, sekrety w repo, źródło Pages, screenshot Doorway.
+1. **D-01** Wspólny projekt Supabase, oboje w jednym domu w Kuchni: TAK.
+2. **D-02** Cena łącznie = czynsz najmu + opłaty administracyjne + komórka + parking (dwa ostatnie, gdy są w ofercie). Nowe kolumny `storage_fee`, `parking_fee`; suma w `totalPrice()`.
+3. **D-04** Leaflet z CDN jsDelivr (1.9.4, przypięty, leniwie), bez kopii w repo.
+4. **D-08** Redirect URLs, sekrety i Pages zrobione. Screenshot Doorway w `docs/reference/doorway.webp`.
+5. D-03, D-05, D-06, D-07 przyjęte zgodnie z rekomendacją (bez sprzeciwu).
 
 ## Następny krok
 

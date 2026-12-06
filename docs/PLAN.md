@@ -20,9 +20,9 @@ Praca to 15 sesji w 6 falach. Sesje z tej samej fali nie zależą od siebie i mo
 
 | Fala | Krok | Sesja | Model · effort | Po kroku | Gotowe, gdy |
 | --- | --- | --- | --- | --- | --- |
-| A | 0 | Start i dokumenty | Sonnet 5.5 · medium | – | Repo, `CLAUDE.md`, `docs/` (SPEC, PLAN, CONVENTIONS, DISCREPANCIES, PROGRESS). ⏸ decyzje z DISCREPANCIES |
+| A | 0 | Start i dokumenty ✅ | Sonnet 5.5 · medium | – | Repo, `CLAUDE.md`, `docs/` (SPEC, PLAN, CONVENTIONS, DISCREPANCIES, PROGRESS). Zrobione 6.12.2026 |
 | B | 1 | Baza i RLS | Opus 5.5 · high | 0 | `flat_schema.sql`, `flat_tests.sql`, `flat_seed.sql`, `docs/SETUP-DB.md`. ⏸ uruchamiasz w SQL Editorze |
-| B | 2 | Szkielet PWA | Sonnet 5.5 · medium | 0 | Logowanie, czarna pigułka z 5 pustymi ekranami, tokeny, `js/data/listings.js` z danymi `?demo`, manifest, ikony, SW, deploy na Pages. ⏸ sekrety, Pages, screenshot Doorway |
+| B | 2 | Szkielet PWA | Sonnet 5.5 · medium | 0 | Logowanie, czarna pigułka z 5 pustymi ekranami, tokeny, `js/data/listings.js` z danymi `?demo`, manifest, ikony, SW, deploy na Pages |
 | C | 1T | Test bazy | Sonnet 5.5 · high | 1 | Raport PASS/FAIL i diff schematu Kuchni przed/po |
 | C | 3 | Lista, Dodaj, statusy, Prezentacje | Sonnet 5.5 · high | 2 | Ręczne dodanie oferty, zmiana statusu jednym kliknięciem, Umówione trafia do Prezentacji |
 | C | 4 | Szczegóły i kryteria | Sonnet 5.5 · high | 2 | `js/criteria.js`, automatyczne progi, licznik „11/14 OK · 2 ?”, braki jako pytania `auto` |
@@ -58,13 +58,13 @@ Najpierw pokaż plan zmian, potem koduj. Przeczytaj CLAUDE.md, docs/PLAN.md, doc
 **Krok 1: Baza i RLS · Opus 5.5 · high**
 
 ```text
-Krok 1: baza. Napisz idempotentny supabase/flat_schema.sql: 4 tabele flat_*, RLS przez current_household(), revoke + grant dla authenticated, trigger updated_at, realtime dla flat_listings i flat_questions, złożone FK w obrębie domu, enumy jako check. Dodaj supabase/flat_tests.sql w stylu cafe_tests.sql z HomeCafe (dwóch członków, inny dom, anon, użytkownik bez domu), supabase/flat_seed.sql (Happa to Mame, Centrum, stałe pytania) i docs/SETUP-DB.md. Nie dotykaj tabel Kuchni.
+Krok 1: baza. Napisz idempotentny supabase/flat_schema.sql: 4 tabele flat_* (z storage_fee i parking_fee wg D-02), RLS przez current_household(), revoke + grant dla authenticated, trigger updated_at, realtime dla flat_listings i flat_questions, złożone FK w obrębie domu, enumy jako check. Dodaj supabase/flat_tests.sql w stylu cafe_tests.sql z HomeCafe (dwóch członków, inny dom, anon, użytkownik bez domu), supabase/flat_seed.sql (Happa to Mame, Centrum, stałe pytania) i docs/SETUP-DB.md. Nie dotykaj tabel Kuchni.
 ```
 
-**Krok 2: Szkielet PWA · Sonnet 5.5 · medium** (⏸ załącz screenshot referencji Doorway)
+**Krok 2: Szkielet PWA · Sonnet 5.5 · medium**
 
 ```text
-Krok 2: szkielet PWA. Przejmij mechanikę z HomeCafe: index.html, app.js, bramki (tylko logowanie i reset hasła), sw.js, manifest, ikony z tools/make_icons.py, pages.yml, i18n/pl.js, tryb ?demo. Dolna czarna pigułka z pustymi ekranami Lista, Mapa, Dodaj, Prezentacje, Ustawienia. Tokeny z sekcji Design w docs/SPEC.md, wygląd z załączonego screenshota. Przygotuj js/data/listings.js (to samo API dla Supabase i ?demo) i dane demo z 6 mieszkaniami, żeby kroki 3, 4 i 5 mogły iść równolegle i dopisywać tylko własne pliki w js/views/.
+Krok 2: szkielet PWA. Przejmij mechanikę z HomeCafe: index.html, app.js, bramki (tylko logowanie i reset hasła), sw.js, manifest, ikony z tools/make_icons.py, pages.yml, i18n/pl.js, tryb ?demo. Dolna czarna pigułka z pustymi ekranami Lista, Mapa, Dodaj, Prezentacje, Ustawienia. Tokeny z sekcji Design w docs/SPEC.md, wygląd ze screenshota docs/reference/doorway.webp (obejrzyj go). Przygotuj js/data/listings.js (to samo API dla Supabase i ?demo, z totalPrice() wg D-02) i dane demo z 6 mieszkaniami, żeby kroki 3, 4 i 5 mogły iść równolegle i dopisywać tylko własne pliki w js/views/.
 ```
 
 **Krok 1T: Test bazy · Sonnet 5.5 · high**
@@ -88,7 +88,7 @@ Krok 4: js/criteria.js (klucz, nazwa, sekcja, typ, waga, próg) i js/views/detai
 **Krok 5: Mapa · Opus 5.5 · high**
 
 ```text
-Krok 5: js/views/map.js i js/shared/geo.js. Leaflet w przypiętej wersji (sposób ładowania wg decyzji D-04), kafelki CARTO Positron z podpisem, pinezki-pigułki z ceną, kolor według statusu, karta od dołu. Geokodowanie Nominatim maks. 1 zapytanie/s i ręczne stawianie pinezki. Haversine do flat_places, linki Google Maps: trasa w 4 trybach oraz Lidl, galeria i przystanek w okolicy. Testy w tests/geo.html.
+Krok 5: js/views/map.js i js/shared/geo.js. Leaflet 1.9.4 z CDN jsDelivr z integrity, ładowany leniwie (D-04), kafelki CARTO Positron z podpisem, pinezki-pigułki z ceną, kolor według statusu, karta od dołu. Geokodowanie Nominatim maks. 1 zapytanie/s i ręczne stawianie pinezki. Haversine do flat_places, linki Google Maps: trasa w 4 trybach oraz Lidl, galeria i przystanek w okolicy. Testy w tests/geo.html.
 ```
 
 **Krok 6: Tryb oglądania i ustawienia · Sonnet 5.5 · high**

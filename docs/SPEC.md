@@ -34,7 +34,7 @@ Frontend jest statyczny na GitHub Pages, dane i logowanie w Supabase. Wszystko, 
 | Baza i logowanie | Supabase (Postgres + Auth, email + hasło), supabase-js 2.57.4 jako UMD | Ten sam projekt i te same konta co w Kuchni; osobny `storageKey: "hunt.auth"`; tylko logowanie i reset hasła, bez rejestracji; tabele z prefiksem `flat_` |
 | Pobieranie ofert (wersja 2) | Edge Function `parse-listing` | Omija CORS, parsuje Otodom i OLX |
 | Odległości (wersja 2) | Edge Function `distances` | Overpass (OSM) szuka miejsc, OpenRouteService liczy trasy |
-| Mapa | Leaflet 1.9 w przypiętej wersji + kafelki CARTO Positron | Darmowe, bez klucza; wymagany podpis OSM i CARTO na mapie (skąd ładować Leaflet: D-04) |
+| Mapa | Leaflet 1.9.4 z CDN jsDelivr (przypięta wersja, ładowany leniwie) + kafelki CARTO Positron | Darmowe, bez klucza; wymagany podpis OSM i CARTO na mapie; offline mapa się nie ładuje (D-04) |
 | Geokodowanie | Nominatim (OSM) | Adres → współrzędne, z limitem 1 zapytanie/s |
 
 W wersji 1 apka łączy się tylko z Supabase, Nominatim i serwerem kafelków. Edge Functions dochodzą w wersji 2. Google Maps otwiera się jako zwykły link.
@@ -47,10 +47,12 @@ Cztery tabele z prefiksem `flat_` w jednym idempotentnym pliku `supabase/flat_sc
 
 | Tabela | Co trzyma | Najważniejsze kolumny |
 | --- | --- | --- |
-| `flat_listings` | Mieszkanie | `url`, `source`, `title`, `photo_url`, `price`, `admin_fee`, `deposit`, `commission`, `area_m2`, `rooms`, `floor`, `floors_total`, `address`, `lat`, `lng`, `available_from`, `status`, `criteria jsonb`, `viewing_at`, `contact_name`, `contact_phone`, `notes`, `raw jsonb` |
+| `flat_listings` | Mieszkanie | `url`, `source`, `title`, `photo_url`, `price`, `admin_fee`, `storage_fee`, `parking_fee`, `deposit`, `commission`, `area_m2`, `rooms`, `floor`, `floors_total`, `address`, `lat`, `lng`, `available_from`, `status`, `criteria jsonb`, `viewing_at`, `contact_name`, `contact_phone`, `notes`, `raw jsonb` |
 | `flat_distances` | Wyliczone odległości (wersja 2) | `listing_id`, `poi_type`, `poi_name`, `poi_lat`, `poi_lng`, `walk_min`, `bike_min`, `car_min`, `km`, `computed_at` |
 | `flat_questions` | Pytania do oglądania | `listing_id` (null = stałe pytanie z ustawień), `text`, `answer`, `origin` (`auto` / `own` / `fixed`), `done` |
 | `flat_places` | Stałe miejsca do mierzenia | `name` (Happa to Mame, Centrum), `lat`, `lng` |
+
+**Cena łącznie** = `price` (czynsz najmu) + `admin_fee` (opłaty administracyjne) + `storage_fee` (komórka) + `parking_fee` (miejsce parkingowe); dwa ostatnie tylko, gdy są w ofercie. Kaucja i prowizja osobno, w szczegółach. Liczy jedna funkcja `totalPrice()` w JS (D-02).
 
 Referencje w obrębie domu idą złożonym kluczem `(household_id, listing_id) → flat_listings (household_id, id)`, bo kontrola FK omija RLS. Tabel Kuchni nie zmieniamy, tylko czytamy `current_household()`.
 
@@ -198,7 +200,7 @@ Wygląd jest własny, mechanika z Kuchni: kolory tylko przez zmienne CSS, tylko 
 - **Dodaj:** jedno pole na link, pod nim formularz.
 - **Ustawienia:** stałe miejsca (Happa to Mame, centrum), stałe pytania, konto i wylogowanie (partner dołącza do domu kodem w Kuchni).
 
-Dolna nawigacja jak w referencji: czarna pływająca pigułka z ikonami Lista, Mapa, Dodaj, Prezentacje, Ustawienia; aktywna pozycja w białej pigułce z podpisem. Screenshot referencji Doorway trzeba załączyć w prompcie kroku 2 (⏸).
+Dolna nawigacja jak w referencji: czarna pływająca pigułka z ikonami Lista, Mapa, Dodaj, Prezentacje, Ustawienia; aktywna pozycja w białej pigułce z podpisem. Screenshot referencji: `docs/reference/doorway.webp`.
 
 ## Ryzyka i ograniczenia
 
