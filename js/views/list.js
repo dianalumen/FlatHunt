@@ -12,6 +12,7 @@ import { warsawDay, warsawTime } from "../shared/when.js";
 const ALL = "all"; // the default filter: everything except the hidden statuses
 
 let all = [];          // last loaded listings
+let painted = "";      // last cards HTML, to skip identical redraws
 let filter = ALL;      // ALL or one status
 let query = "";        // search text
 let unsub = null;
@@ -69,6 +70,8 @@ function chips() {
 function paintCards(root) {
   const box = root.querySelector("#cards");
   if (!box) return;
+  const prev = painted;
+  painted = "";
   if (!loaded) { box.innerHTML = '<p class="sub pad">' + esc(t("working")) + "</p>"; return; }
   if (failed && !all.length) {
     box.innerHTML = '<section class="empty"><p>' + esc(t("toast_not_saved")) + '</p><button class="btn" data-do="reload">' + esc(t("retry")) + "</button></section>";
@@ -79,7 +82,12 @@ function paintCards(root) {
     box.innerHTML = '<section class="empty"><p>' + esc(all.length ? t("list_none") : t("empty_list")) + "</p></section>";
     return;
   }
-  box.innerHTML = rows.map(card).join("");
+  const html = rows.map(card).join("");
+  // Realtime refetches redraw only when something visible changed; re-creating the cards made the
+  // photos reload and blink on every event.
+  painted = html;
+  if (prev === html) return;
+  box.innerHTML = html;
 }
 
 function paintChips(root) {
@@ -99,7 +107,7 @@ async function load(root) {
 
 export default {
   mount(root) {
-    loaded = false; failed = false; all = []; query = "";
+    loaded = false; failed = false; all = []; query = ""; painted = "";
     const saved = store("list_filter");
     filter = saved && (saved === ALL || STATUS_ORDER.includes(saved)) ? saved : ALL;
 
