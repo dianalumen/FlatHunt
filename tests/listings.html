@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>listings tests</title>
+<style>body{font:14px system-ui;margin:24px}#sum.ok{color:#1E5B2A}#sum.bad{color:#B3261E}li.bad{color:#B3261E}code{font-size:12px}</style>
+<h1 id="sum">…</h1>
+<ul id="out"></ul>
+<script type="module">
+import { runner } from "./runner.js";
+import { totalPrice, fromRow, toRow, upcomingViewings } from "../js/data/listings.js";
+import { DEMO_LISTINGS } from "../js/data/demo-listings.js";
+const { check, done } = runner();
+
+// D-02: price + adminFee + storageFee + parkingFee, empty = 0
+check("all four fees", totalPrice({ price: 4200, adminFee: 650, storageFee: 100, parkingFee: 250 }), 5200);
+check("storage and parking empty", totalPrice({ price: 3900, adminFee: 700, storageFee: null, parkingFee: null }), 4600);
+check("only rent", totalPrice({ price: 3000 }), 3000);
+check("deposit and commission are not included", totalPrice({ price: 4600, adminFee: 800, parkingFee: 300, deposit: 9200, commission: 4600 }), 5700);
+check("numeric strings from Postgres", totalPrice({ price: "4100.00", adminFee: "600.00" }), 4700);
+check("empty listing", totalPrice({}), 0);
+check("null listing", totalPrice(null), 0);
+
+// row mapping
+const l = fromRow({ id: "x", price: "100.50", admin_fee: null, area_m2: "65", photo_url: "u", criteria: null, notes: null, status: "saved" });
+check("fromRow numbers", [l.price, l.adminFee, l.areaM2], [100.5, null, 65]);
+check("fromRow defaults", [l.criteria, l.notes, l.photoUrl], [{}, "", "u"]);
+check("toRow writes only given keys", toRow({ adminFee: 5, title: "" }), { admin_fee: 5, title: null });
+check("toRow ignores unknown", toRow({ foo: 1 }), {});
+
+// demo data
+check("six demo flats", DEMO_LISTINGS.length, 6);
+check("unique ids", new Set(DEMO_LISTINGS.map((x) => x.id)).size, 6);
+check("demo flat 1 total", totalPrice(DEMO_LISTINGS[0]), 5200);
+const up = upcomingViewings(DEMO_LISTINGS);
+check("two upcoming viewings, soonest first", up.map((x) => x.id), ["demo-1", "demo-2"]);
+check("past viewing is not upcoming", upcomingViewings([{ status: "scheduled", viewingAt: "2020-01-01T10:00:00Z" }]).length, 0);
+done();
+</script>

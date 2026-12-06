@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FlatHunt</title>
+  <meta name="description" content="Szukanie mieszkania dla dwojga: oferty, mapa, prezentacje i kryteria.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FlatHunt">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <!-- Fonts never block the first paint: system-ui shows until Inter arrives (swap).
+       Google serves the latin-ext subset on demand, which carries ą ę ś ż ź ć ń ó ł. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"></noscript>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Core modules up front, so the import graph loads in one round trip. Screens (js/views/*) are
+       imported by routes.js and load right after it; a step that adds a core module adds its line here. -->
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="i18n/pl.js">
+  <link rel="modulepreload" href="js/i18n.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/state.js">
+  <link rel="modulepreload" href="js/backend.js">
+  <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/gates.js">
+  <link rel="modulepreload" href="js/shared/router.js">
+  <link rel="modulepreload" href="js/shared/nav.js">
+  <link rel="modulepreload" href="js/shared/screen.js">
+  <link rel="modulepreload" href="js/data/listings.js">
+  <link rel="modulepreload" href="js/data/demo-listings.js">
+  <link rel="modulepreload" href="js/views/routes.js">
+  <script>
+    // Outside ?demo, start config.js and supabase-js now, in parallel with the app's modules
+    // (the URL must match SUPABASE_JS in app.js).
+    if (!/[?&]demo\b/.test(location.search)) {
+      ["config.js", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"].forEach(function (u) {
+        var l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = u; document.head.appendChild(l);
+      });
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body class="gate">
+  <div id="gate" hidden></div>
+  <main id="app" class="app" hidden>
+    <div id="banner"></div>
+    <div id="view" class="view"></div>
+  </main>
+  <div id="tabbar" class="tabbar" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

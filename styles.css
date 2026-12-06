@@ -1,0 +1,234 @@
+/* FlatHunt: Doorway style (docs/reference/doorway.webp). White screens, light grey cards, black
+   pills as the only strong accent. Light mode only. Every color goes through a token.
+   Animations use only transform and opacity. Steps 3-6 append their sections at the end,
+   under a comment with the step number. */
+:root {
+  color-scheme: light;
+
+  --bg: #FFFFFF;
+  --surface: #F2F2F3;          /* cards, fields, parameter tiles */
+  --accent: #111111;           /* main button, active chip, bottom navigation */
+  --on-accent: #FFFFFF;
+  --text: #111111;
+  --muted: #8A8A8E;            /* secondary text (decorative size only; use --text for small copy) */
+  --muted-text: #6B6B70;       /* secondary text that must meet AA on white and on --surface */
+  --line: rgba(17, 17, 17, .1);
+  --danger: #B3261E;
+
+  /* Status chips: pastel background + dark text */
+  --st-green-bg: #DDF3E0;  --st-green: #1E5B2A;
+  --st-yellow-bg: #FBF0B8; --st-yellow: #5E4B00;
+  --st-blue-bg: #DCEBFB;   --st-blue: #1B4A7A;
+  --st-grey-bg: #E7E7E9;   --st-grey: #3A3A3D;
+  --st-red-bg: #FBDDDA;    --st-red: #7A1D17;
+
+  --r-card: 24px;
+  --r-tile: 16px;
+  --r-pill: 999px;
+
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --u: 8px;                    /* spacing grid */
+  --gutter: 20px;              /* screen margin */
+  --tabbar-h: 64px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* Layout: one column; the bottom padding leaves room for the floating pill. */
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(var(--safe-t) + 16px) var(--gutter) calc(var(--tabbar-h) + var(--safe-b) + 40px);
+}
+body.no-tabbar .app { padding-bottom: calc(var(--safe-b) + 24px); }
+.view.enter { animation: enter .3s var(--ease-out) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+.rise { animation: rise .45s var(--ease-out) both; animation-delay: var(--d, 0ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ------------------------------------------------------------------ gates */
+#gate .app { padding-bottom: calc(var(--safe-b) + 32px); }
+.gate { min-height: calc(100vh - var(--safe-t) - 48px); display: flex; flex-direction: column; gap: 16px; }
+.gate form { display: flex; flex-direction: column; gap: 16px; }
+.gate .lead { margin: 0; font-size: 18px; color: var(--muted-text); max-width: 30ch; }
+.gate .who { margin: 0; font-size: 14px; color: var(--muted-text); overflow-wrap: anywhere; }
+.hero { display: flex; align-items: center; gap: 12px; padding: 48px 0 8px; }
+.hero .mark { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hero .h2 { font-size: 40px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
+.hero.small .h2 { font-size: 28px; }
+
+/* ------------------------------------------------------------------ forms and buttons */
+.lbl { display: block; font-size: 14px; font-weight: 600; margin: 0 0 8px 4px; }
+.fld {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+.fld::placeholder { color: var(--muted-text); }
+.btn {
+  min-height: 52px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 16px;
+  transition: transform .15s;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .55; }
+.btn.wide { width: 100%; }
+.link {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.link.soft { margin-top: auto; font-weight: 400; color: var(--muted-text); }
+.msg { padding: 12px 16px; border-radius: var(--r-tile); background: var(--st-red-bg); color: var(--st-red); font-weight: 600; font-size: 15px; }
+.msg.ok { background: var(--st-green-bg); color: var(--st-green); }
+
+/* Round icon button (header actions, back). */
+.round {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform .15s;
+}
+.round:active { transform: scale(.92); }
+.round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ------------------------------------------------------------------ screens */
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; min-height: 44px; }
+.screen-head .ttl { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.screen-head .sub { color: var(--muted-text); font-size: 14px; }
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 32px 24px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  text-align: center;
+  color: var(--muted-text);
+}
+.empty p { margin: 0; max-width: 24ch; }
+
+/* ------------------------------------------------------------------ status chips (used by step 3) */
+.chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; background: var(--surface); color: var(--text); border: 0; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.chip.green { background: var(--st-green-bg); color: var(--st-green); }
+.chip.yellow { background: var(--st-yellow-bg); color: var(--st-yellow); }
+.chip.blue { background: var(--st-blue-bg); color: var(--st-blue); }
+.chip.grey { background: var(--st-grey-bg); color: var(--st-grey); }
+.chip.red { background: var(--st-red-bg); color: var(--st-red); }
+
+/* ------------------------------------------------------------------ bottom navigation: floating black pill */
+.tabbar {
+  position: fixed;
+  left: 0; right: 0;
+  bottom: calc(var(--safe-b) + 16px);
+  z-index: 8;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--gutter);
+  pointer-events: none;
+  transition: transform .28s var(--ease-out);
+}
+body.no-tabbar .tabbar { transform: translateY(160%); }
+.tabbar nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--tabbar-h);
+  padding: 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.tabbar button {
+  position: relative;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform .15s;
+}
+.tabbar button:active { transform: scale(.94); }
+.tabbar button svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button span { display: none; white-space: nowrap; }
+.tabbar button[aria-current="page"] { background: var(--bg); color: var(--accent); }
+.tabbar button[aria-current="page"] span { display: inline; }
+.tabbar .badge {
+  position: absolute;
+  top: 2px; right: 2px;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  display: grid; place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  color: var(--accent);
+  font: 600 11px/1 var(--sans);
+  font-style: normal;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.tabbar button[aria-current="page"] .badge { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--bg); }
+
+/* ------------------------------------------------------------------ demo banner and toast */
+.demo { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border-radius: var(--r-pill); padding: 4px 4px 4px 16px; font-size: 14px; margin-bottom: 12px; }
+.demo button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + var(--safe-b) + 32px); transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--accent); color: var(--on-accent); padding: 10px 18px; border-radius: var(--r-pill); font-weight: 600; font-size: 15px; z-index: 20; }
+
+/* ------------------------------------------------------------------ ?debug overlay */
+.debug-overlay { position: fixed; top: 4px; left: 4px; z-index: 50; padding: 2px 8px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font: 600 11px/1.6 var(--sans); pointer-events: none; }
+
+/* step 3 */
+/* step 4 */
+/* step 5 */
+/* step 6 */
