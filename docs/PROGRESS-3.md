@@ -11,15 +11,12 @@ Gałąź `step-3-list` (z `origin/main`, `dfa7453`), worktree `.claude/worktrees
 - `js/shared/listing-fmt.js` (cena `4 750 zł`, ulica, linki) i `js/shared/when.js` (dzień i godzina w Warsaw, `warsawToIso`, grupowanie).
 - **Realtime:** każdy ekran po evencie pobiera listę od nowa (debounce 150 ms), nic nie scala z `payload.new`. Zmiana rodzica `js/data/listings.js`: `listListings()` wybiera jawną listę kolumn **bez `raw`** (R-1 z `docs/TEST-1T.md`); `getListing()` dalej czyta cały wiersz.
 - Teksty: koniec `i18n/pl.js` pod `// step 3`. Style: `styles.css` pod `/* step 3 */`. `routes.js` i `sw.js` bez zmian.
-- Testy: `tests/list.html` (około 70 sprawdzeń: cena, linki, `tel:`, normalizacja, strefa Warsaw w zimie, lecie i w dniu zmiany czasu, grupowanie, filtr i szukanie, walidacja formularza).
+- Testy: `tests/list.html` (60 sprawdzeń: cena, linki, `tel:`, normalizacja, strefa Warsaw w zimie, lecie i w dniu zmiany czasu, grupowanie, filtr i szukanie, walidacja formularza).
 
-## NIE sprawdzone
+## Sprawdzone i nie sprawdzone
 
-**W tej sesji nie uruchomiłem niczego w przeglądarce.** Automatyczny klasyfikator odrzucił start serwera (Bash `python3 -m http.server` i `preview_start`), a na Macu nie ma `node`. Kod był tylko przeczytany; wyniki testów policzyłem w głowie dla funkcji czasu i formularza. Do zrobienia przed merge:
-
-1. Otworzyć `tests/list.html` (serwer: `python3 -m http.server 8000`), oczekiwane „PASS”.
-2. `?demo` przy 375 px: lista, filtr, szukanie, zmiana statusu, „Umówione” → arkusz → Prezentacje, plakietka, Dodaj.
-3. Realtime na żywej bazie (dwie karty, dwa konta).
+- **`tests/list.html`: PASS, 60 z 60** (uruchomione ręcznie przez użytkownika w przeglądarce, wynik wklejony do sesji 6.12.2026).
+- **Nie sprawdzone:** `?demo` przy 375 px (lista, filtr, szukanie, zmiana statusu, „Umówione” → arkusz → Prezentacje, plakietka, Dodaj) oraz realtime na żywej bazie. Przeglądarka w aplikacji nie wpuściła mnie na `localhost`, Claude in Chrome nie był połączony, a `preview_start` czyta `launch.json` spoza worktree. Ekrany były więc tylko przeczytane, nie obejrzane.
 
 ## Uwagi dla kroków 4 i 6
 
